@@ -37,7 +37,7 @@ migration, no new settings, no permission changes. No manual steps are needed. I
   `sha-95feaf4` (was `sha-6163252`); front-end `sha-96feadf` (was `sha-02d1f72`); gateway
   `sha-4f6a881` (was `sha-0d55284`); Keycloak `sha-db795cb` (was `sha-04b1e55`, the same Keycloak
   26.8.1); admin-api, licensing and updater `sha-6dcaaea` (were `sha-349d602`; Helm's updater was
-  `sha-a4419ad`); audit log service `sha-3bc85c6` (Compose was `sha-2a150cc`).
+  `sha-a4419ad`); audit log service `sha-3bc85c6` (was `sha-2a150cc`).
 
 1.1.42 (published) matches Helm chart 1.1.42, a maintenance release that prepared installs for an
 upcoming update. Every Docker Compose image pin is exactly the one 1.1.41 shipped, and so are the

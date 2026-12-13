@@ -7,8 +7,8 @@ Deskree GitHub repository.
 Latest published release: **1.1.43**
 ([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.43)).
 1.1.43 matches Helm chart 1.1.43. Tetrix is now Metafour: the product shows the new name, and
-nothing changes in how you use it or how anything connects to it. It updates every service image
-in Docker Compose and Helm except the audit log service, which Helm 1.1.43 already carried. No
+nothing changes in how you use it or how anything connects to it. It updates every first-party service
+image in Docker Compose and Helm. No
 migration, no new settings, no permission changes. No manual steps are needed. In 1.1.43:
 
 - **Metafour in the app, sign-in page and emails.** The web app, the sign-in page, in-app help,
@@ -24,10 +24,12 @@ migration, no new settings, no permission changes. No manual steps are needed. I
   the update, and services restart as with every release. The chart sets the sign-in page's theme
   to Metafour and changes the word Tetrix to Metafour in the realm's display name, consent text and
   email sender name; a sender name without that word is kept as it is.
-- **Docker Compose:** the sign-in page shows Metafour with either theme name. Keycloak's own emails
-  (password setup and reset) keep the sender name in `KEYCLOAK_SMTP_FROM_NAME`; older `.env` files
-  set `Tetrix Cloud`, so change it there if you want those emails to say Metafour. New installs
-  default to `Metafour`.
+- **Docker Compose:** the sign-in page shows Metafour. On an existing install, the realm's display
+  name (the browser tab reads "Sign in to Tetrix") and the MCP consent text keep saying Tetrix; you
+  can change them in the Keycloak admin console under Realm settings > General and under Client
+  scopes > `res:mcp`. Keycloak's own emails (password setup and reset) keep the sender name in
+  `KEYCLOAK_SMTP_FROM_NAME`; older `.env` files set `Tetrix Cloud`, so change it there if you want
+  those emails to say Metafour. New installs say Metafour everywhere.
 - **Rollback to 1.1.42:** supported. Afterwards a Helm install's sign-in page uses Keycloak's
   standard design until you update to 1.1.43 again. To restore the earlier design without
   updating, set **Login theme** to `tetrix` under **Realm settings > Themes** in the Keycloak admin

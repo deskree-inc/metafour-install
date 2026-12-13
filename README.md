@@ -4,12 +4,45 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.42**
-([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.42)).
-1.1.42 matches Helm chart 1.1.42, a maintenance release that prepares installs for an upcoming
-update. Every Docker Compose image pin is exactly the one 1.1.41 shipped, and so are the compose
-file and every script a customer runs. No migration, no new settings, no permission changes.
-No manual steps are needed. In 1.1.42:
+Latest published release: **1.1.43**
+([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.43)).
+1.1.43 matches Helm chart 1.1.43. Tetrix is now Metafour: the product shows the new name, and
+nothing changes in how you use it or how anything connects to it. It updates every service image
+in Docker Compose and Helm except the audit log service, which Helm 1.1.43 already carried. No
+migration, no new settings, no permission changes. No manual steps are needed. In 1.1.43:
+
+- **Metafour in the app, sign-in page and emails.** The web app, the sign-in page, in-app help,
+  the emails the platform sends and its API descriptions say Metafour. Downloads such as the audit
+  log export are named `metafour-…`. You stay signed in through the update.
+- **Nothing you set up changes.** URLs and hostnames, the sign-in realm (`tetrix`), client IDs, API
+  keys, the MCP server key (`tetrix`) and existing integrations and agent setups keep working as
+  they are. Your data, users and settings stay as they are. The `tetrix` CLI you have keeps
+  working.
+- **Audit log:** events written from now on carry `metafour-collectors-api` and
+  `metafour-admin-api` as their service. Filtering by either the old or the new name finds both.
+- **Helm:** updating from 1.1.28 or later is supported. The platform updater updates itself during
+  the update, and services restart as with every release. The chart sets the sign-in page's theme
+  to Metafour and changes the word Tetrix to Metafour in the realm's display name, consent text and
+  email sender name; a sender name without that word is kept as it is.
+- **Docker Compose:** the sign-in page shows Metafour with either theme name. Keycloak's own emails
+  (password setup and reset) keep the sender name in `KEYCLOAK_SMTP_FROM_NAME`; older `.env` files
+  set `Tetrix Cloud`, so change it there if you want those emails to say Metafour. New installs
+  default to `Metafour`.
+- **Rollback to 1.1.42:** supported. Afterwards a Helm install's sign-in page uses Keycloak's
+  standard design until you update to 1.1.43 again. To restore the earlier design without
+  updating, set **Login theme** to `tetrix` under **Realm settings > Themes** in the Keycloak admin
+  console. Audit events written under a `metafour-…` service name while on 1.1.43 show only when no
+  service filter is set.
+- **Images:** daemon and remote `sha-a74f7f2` (was `sha-c97172b`); collectors and pack runner
+  `sha-95feaf4` (was `sha-6163252`); front-end `sha-96feadf` (was `sha-02d1f72`); gateway
+  `sha-4f6a881` (was `sha-0d55284`); Keycloak `sha-db795cb` (was `sha-04b1e55`, the same Keycloak
+  26.8.1); admin-api, licensing and updater `sha-6dcaaea` (were `sha-349d602`; Helm's updater was
+  `sha-a4419ad`); audit log service `sha-3bc85c6` (Compose was `sha-2a150cc`).
+
+1.1.42 (published) matches Helm chart 1.1.42, a maintenance release that prepared installs for an
+upcoming update. Every Docker Compose image pin is exactly the one 1.1.41 shipped, and so are the
+compose file and every script a customer runs. No migration, no new settings, no permission changes.
+In 1.1.42:
 
 - **Helm: the in-app updater is ready for the next release.** Updating to 1.1.42 installs a newer
   platform updater (`sha-a4419ad`, was `sha-17c99cc`) and records a small marker that the next
@@ -382,7 +415,7 @@ TLS (cert-manager ClusterIssuer **or** a pre-created TLS secret).
 ```bash
 helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart \
-  --version 1.1.42 \
+  --version 1.1.43 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=tetrix.yourcompany.com \
@@ -399,7 +432,7 @@ A starter values file is in [`helm/values-example.yaml`](helm/values-example.yam
 A commented customer-safe skeleton is [`helm/values-reference.yaml`](helm/values-reference.yaml).
 The curated parameter catalog (every typical key, Table 1.8-G secret keys, unlicensed
 path, external DBs, opt-in collectors) is **[`HELM.md`](HELM.md)**.
-You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.42`
+You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.43`
 for the machine-readable full catalog.
 
 **Without a license token** (Docker Hub / air-gapped / your own mirror).
@@ -408,7 +441,7 @@ secret first or pods stay in `ImagePullBackOff`:
 
 ```bash
 helm upgrade --install tetrix \
-  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.42 \
+  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.43 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=tetrix.yourcompany.com \

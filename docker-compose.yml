@@ -395,7 +395,7 @@ services:
 
   # ── Keycloak (IdP) ──────────────────────────────────────────────────────────
   keycloak:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-iam:${KEYCLOAK_IMAGE_TAG:-sha-04b1e55}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-iam:${KEYCLOAK_IMAGE_TAG:-sha-db795cb}
     depends_on:
       postgres-ensure-keycloak:
         condition: service_completed_successfully
@@ -468,7 +468,7 @@ services:
       KEYCLOAK_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:-465}
       KEYCLOAK_SMTP_USERNAME: ${KEYCLOAK_SMTP_USERNAME:-resend}
       KEYCLOAK_SMTP_FROM_EMAIL: ${KEYCLOAK_SMTP_FROM_EMAIL:-notifications@tetrix.deskree.com}
-      KEYCLOAK_SMTP_FROM_NAME: ${KEYCLOAK_SMTP_FROM_NAME:-Tetrix Cloud}
+      KEYCLOAK_SMTP_FROM_NAME: ${KEYCLOAK_SMTP_FROM_NAME:-Metafour}
       KEYCLOAK_SMTP_SSL: ${KEYCLOAK_SMTP_SSL:-true}
       KEYCLOAK_SMTP_STARTTLS: ${KEYCLOAK_SMTP_STARTTLS:-false}
       KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}
@@ -557,7 +557,7 @@ services:
     restart: "no"
 
   keycloak-owner-org-sync:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-iam:${KEYCLOAK_IMAGE_TAG:-sha-04b1e55}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-iam:${KEYCLOAK_IMAGE_TAG:-sha-db795cb}
     depends_on:
       keycloak-provision:
         condition: service_completed_successfully
@@ -578,7 +578,7 @@ services:
 
   # ── Core application ────────────────────────────────────────────────────────
   daemon:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrixaidb:${TETRIX_IMAGE_TAG:-sha-c97172b}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrixaidb:${TETRIX_IMAGE_TAG:-sha-a74f7f2}
     <<: *local-hosts
     env_file:
       - path: .env
@@ -626,7 +626,7 @@ services:
     restart: unless-stopped
 
   remote:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrixaidb-remote:${TETRIX_IMAGE_TAG:-sha-c97172b}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrixaidb-remote:${TETRIX_IMAGE_TAG:-sha-a74f7f2}
     <<: *local-hosts
     env_file:
       - path: .env
@@ -667,7 +667,7 @@ services:
     # route's precondition and the two must move together. Same tag, same reason
     # as the k8s side (values.yaml gateway.image.tag, verified at the artifact);
     # the previous default here, sha-222cb23, predates the handler.
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-api-gateway:${GATEWAY_IMAGE_TAG:-sha-0d55284}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-api-gateway:${GATEWAY_IMAGE_TAG:-sha-4f6a881}
     env_file: .env
     depends_on:
       daemon:
@@ -698,7 +698,7 @@ services:
       # this whole value in docker-compose.override.yml.
       SYSTEM_HEALTH_TARGETS: >-
         [{"key":"identity","label":"Identity","urls":["http://keycloak:9000"],"path":"/auth/health/ready",
-           "declaredVersion":"${KEYCLOAK_IMAGE_TAG:-sha-04b1e55}"},
+           "declaredVersion":"${KEYCLOAK_IMAGE_TAG:-sha-db795cb}"},
          {"key":"knowledge","label":"Knowledge","urls":["http://daemon:9090"]},
          {"key":"graph-sync","label":"Graph Replica","urls":["http://remote:9091"]},
          {"key":"gateway","label":"Gateway","urls":["http://gateway:4181"]},
@@ -720,7 +720,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-front-end:${FRONTEND_IMAGE_TAG:-sha-02d1f72}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-front-end:${FRONTEND_IMAGE_TAG:-sha-96feadf}
     volumes:
       - ./frontend/config.json:/usr/share/nginx/html/config.json:ro
     healthcheck:
@@ -730,7 +730,7 @@ services:
 
   # ── Admin API + Licensing ───────────────────────────────────────────────────
   licensing-migrate:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-licensing:${LICENSING_IMAGE_TAG:-sha-349d602}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-licensing:${LICENSING_IMAGE_TAG:-sha-6dcaaea}
     env_file: .env
     depends_on:
       postgres-ensure-licensing:
@@ -741,7 +741,7 @@ services:
     restart: "no"
 
   licensing:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-licensing:${LICENSING_IMAGE_TAG:-sha-349d602}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-licensing:${LICENSING_IMAGE_TAG:-sha-6dcaaea}
     env_file: .env
     depends_on:
       licensing-migrate:
@@ -797,7 +797,7 @@ services:
     restart: unless-stopped
 
   admin-api:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-admin-api:${ADMIN_API_IMAGE_TAG:-sha-349d602}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-admin-api:${ADMIN_API_IMAGE_TAG:-sha-6dcaaea}
     env_file: .env
     depends_on:
       licensing:
@@ -883,7 +883,7 @@ services:
   # (README.md § Upgrades → 2) extracts the release bundle over the project with
   # `tar -xzf`, which restores docker-compose.yml and the service with it.
   updater:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-updater:${UPDATER_IMAGE_TAG:-sha-349d602}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-updater:${UPDATER_IMAGE_TAG:-sha-6dcaaea}
     profiles: ["updater"]
     # Deliberately NO `env_file: .env` (unlike its siblings): nothing here is read
     # from the stack's secret env, and the fewer secrets in this container's
@@ -961,7 +961,7 @@ services:
       # pulled — a fresh Docker Hub pull, whose bytes are known to diverge from
       # the origin's (GHCR) for the same tetrix-updater tag. The `image:`-scoped
       # gates never see env values; scripts/assert-compose-origin-prefix.sh does.
-      TETRIX_UPDATER_RUNNER_IMAGE: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-updater:${UPDATER_IMAGE_TAG:-sha-349d602}
+      TETRIX_UPDATER_RUNNER_IMAGE: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-updater:${UPDATER_IMAGE_TAG:-sha-6dcaaea}
       # ── The fixed ops hook (Cloud M0.3, Tasks 8/9) ────────────────────────────
       # THIS IS WHAT CLOSES ADR-0022's KNOWN GAP. Compose rollback restores project
       # files and image pins but NOT database migrations, so a failed upgrade used
@@ -1016,7 +1016,7 @@ services:
 
   # ── Audit logs (panel read path /api/audit — ADR-0013) ─────────────────────
   audit-logs-migrate:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-audit-logs:${AUDIT_LOGS_IMAGE_TAG:-sha-2a150cc}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-audit-logs:${AUDIT_LOGS_IMAGE_TAG:-sha-3bc85c6}
     env_file: .env
     depends_on:
       postgres-ensure-audit-logs:
@@ -1027,7 +1027,7 @@ services:
     restart: "no"
 
   audit-logs:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-audit-logs:${AUDIT_LOGS_IMAGE_TAG:-sha-2a150cc}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-audit-logs:${AUDIT_LOGS_IMAGE_TAG:-sha-3bc85c6}
     env_file: .env
     depends_on:
       audit-logs-migrate:
@@ -1049,7 +1049,7 @@ services:
 
   # ── Collectors (full platform) ──────────────────────────────────────────────
   collectors-migrate:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     env_file: .env
     depends_on:
       postgres-ensure-control-plane:
@@ -1060,7 +1060,7 @@ services:
     restart: "no"
 
   collectors-api:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     env_file:
       - path: .env
         required: true
@@ -1128,7 +1128,7 @@ services:
     restart: unless-stopped
 
   collectors-mcp:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     env_file: .env
     depends_on:
       collectors-migrate:
@@ -1168,7 +1168,7 @@ services:
     restart: unless-stopped
 
   collectors-dispatcher:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     env_file: .env
     depends_on:
       collectors-migrate:
@@ -1193,7 +1193,7 @@ services:
     restart: unless-stopped
 
   collectors-worker:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     env_file:
       - path: .env
         required: true
@@ -1230,8 +1230,8 @@ services:
       # under `process` (and are ignored under `inline`). Only this service carries the three; each
       # is overridable from .env. The default moves to `process` in a later release, once
       # tetrix-architecture ADR-0044 is Accepted. An image from before the executor (sha-8b8037f and
-      # older) ignores all three; sha-1723847 is the first that honours them, and the 1.1.40 default
-      # pin here, sha-6163252, does too.
+      # older) ignores all three; sha-1723847 is the first that honours them, and the 1.1.43 default
+      # pin here, sha-95feaf4, does too.
       WORKER_RUN_EXECUTOR: ${WORKER_RUN_EXECUTOR:-inline}
       WORKER_RUN_MEMORY_CEILING_FRACTION: ${WORKER_RUN_MEMORY_CEILING_FRACTION:-0.8}
       WORKER_RUN_MEMORY_CEILING_MIN_MB: ${WORKER_RUN_MEMORY_CEILING_MIN_MB:-256}
@@ -1290,7 +1290,7 @@ services:
   # (or recreate it) after pulling this version, BEFORE the first `--profile healthcheck up`, or the
   # service starts without VAULT_TOKEN.
   collectors-healthcheck:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     profiles: ["healthcheck"]
     env_file:
       - path: .env
@@ -1342,7 +1342,7 @@ services:
   # write-back is an SDK call, so `depends_on: daemon` is the Compose twin of the chart's
   # wait-for-daemon init container.
   collectors-hitl:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     profiles: ["hitl"]
     env_file: .env
     depends_on:
@@ -1384,7 +1384,7 @@ services:
   # control plane (the owner's mappings + the queue) and the daemon (the AIDB write), which is why
   # `depends_on: daemon` is here — the Compose twin of the chart's wait-for-daemon init container.
   collectors-identity-consumer:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     profiles: ["identity-consumer"]
     env_file: .env
     depends_on:
@@ -1424,7 +1424,7 @@ services:
   # which is why `depends_on: daemon` is here — the Compose twin of the chart's
   # wait-for-daemon init container. Single replica: never two projectors on one queue.
   collectors-session-consumer:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     env_file: .env
     depends_on:
       collectors-migrate:
@@ -1461,7 +1461,7 @@ services:
   #     supervisor kills at the next recycle and counts as a failed postcondition (exit 3).
   # /scratch is mounted exec: native wheels load their shared objects from the lease's venv.
   collectors-pack-runner:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-pack-runner:${PACK_RUNNER_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-pack-runner:${PACK_RUNNER_IMAGE_TAG:-sha-95feaf4}
     deploy:
       replicas: 2
     user: "10101:10101"
@@ -1487,7 +1487,7 @@ services:
   # DSN, no Vault token. Its environment is the API's URL and the denial list, nothing else.
   # It keeps open tunnels for 30 s after SIGTERM.
   collectors-pack-egress:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-6163252}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-95feaf4}
     read_only: true
     tmpfs:
       - /tmp

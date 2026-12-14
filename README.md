@@ -4,12 +4,66 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.43**
-([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.43)).
-1.1.43 matches Helm chart 1.1.43. Tetrix is now Metafour: the product shows the new name, and
-nothing changes in how you use it or how anything connects to it. It updates every first-party service
-image in Docker Compose and Helm. No
-migration, no new settings, no permission changes. No manual steps are needed. In 1.1.43:
+Latest published release: **1.1.44**
+([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.44)).
+1.1.44 matches Helm chart 1.1.44. On Helm, the platform's services take their Metafour names. Docker
+Compose does not change: every image, setting and file is the one 1.1.43 shipped. No migration, no
+new settings, no change to what any service is allowed to do. In 1.1.44:
+
+- **Helm: services have new names.** The platform's stateless services now run as
+  `metafour-<component>`, for example `metafour-gateway`, `metafour-admin-api`, `metafour-frontend`,
+  `metafour-collectors-api` and `metafour-collectors-mcp`. Their Deployments, CronJobs, setup Jobs,
+  network policies and the roles they use move with them.
+- **Helm: old service names keep working.** Every service you can connect to answers under both its
+  old name (`<release>-tetrixaidb-<component>`) and its new one, so anything that reaches the
+  platform by the old name, inside or outside the cluster, keeps working unchanged. The old names
+  stay for at least six months, and will only be removed after 30 days' notice. The optional Logto
+  service, off by default, is the exception: it answers only under its new name.
+- **Helm: your data and stored settings do not move.** Databases, their volumes, every stored
+  secret, the updater and licensing services, and the services that must never run twice keep the
+  names they have today. Container images keep their current names.
+- **Helm: update your own tooling that names a workload.** Alerts and dashboards keyed on a
+  Deployment or pod name, `kubectl` commands in runbooks, and any autoscaler or admission-policy
+  exception you added for one Deployment must use the new name after this update (`<release>` is
+  your Helm release, usually `tetrix`):
+
+  | Old name | New name |
+  |---|---|
+  | `<release>-tetrixaidb-admin-api` | `metafour-admin-api` |
+  | `<release>-tetrixaidb-audit-logs` | `metafour-audit-logs` |
+  | `<release>-tetrixaidb-collectors-api` | `metafour-collectors-api` |
+  | `<release>-tetrixaidb-collectors-mcp` | `metafour-collectors-mcp` |
+  | `<release>-tetrixaidb-collectors-worker` | `metafour-collectors-worker` |
+  | `<release>-tetrixaidb-collectors-pack-runner` | `metafour-collectors-pack-runner` |
+  | `<release>-tetrixaidb-collectors-pack-egress` | `metafour-collectors-pack-egress` |
+  | `<release>-tetrixaidb-frontend` | `metafour-frontend` |
+  | `<release>-tetrixaidb-gateway` | `metafour-gateway` |
+  | `<release>-tetrixaidb-remote` | `metafour-remote` |
+  | `<release>-tetrixaidb-audit-logs-retention` (CronJob) | `metafour-audit-logs-retention` |
+  | `<release>-tetrixaidb-keycloak-dcr-scope-repair` (CronJob) | `metafour-keycloak-dcr-scope-repair` |
+
+  The six setup Jobs that run during an install or update move the same way: `audit-logs-migrate`,
+  `collectors-migrate`, `keycloak-owner-org-sync`, `keycloak-provision`, `licensing-migrate` and
+  `vault-init` now run as `metafour-<name>`. The daemon, the databases, the updater, the licensing
+  service and the other collectors components keep their names. With `collectors.runJobs` on, the
+  run-job launcher and its ConfigMap move too. Because the new names do not include the Helm release
+  name, run one release per namespace. An install that sets `fullnameOverride` keeps its own names.
+- **Helm: requires 1.1.42 first.** Updating to 1.1.44 works only from 1.1.42 or later; new installs
+  are not affected. On an older version the updater offers 1.1.42 first, then this release. A direct
+  `helm upgrade` from an older version is refused with a message that asks for the bridge release
+  (1.1.42) first, and nothing is changed. Preview an upgrade with `helm upgrade --dry-run=server`: a
+  client-side preview (`helm template --is-upgrade`, a plain `--dry-run` or helm-diff) can't read
+  the marker that the 1.1.42 update left in the cluster, and is refused the same way.
+- **Helm: brief overlap.** Each renamed service starts under its new name before the old copy is
+  removed, so for a moment both run together. The services that must never run twice are not
+  renamed. No manual step is needed: take the update from the Platform page as usual.
+- **Rollback to 1.1.43:** supported. The services return to their old names.
+- **Docker Compose:** nothing changes from 1.1.43.
+
+1.1.43 (published) matches Helm chart 1.1.43. Tetrix is now Metafour: the product shows the new
+name, and nothing changes in how you use it or how anything connects to it. It updates every
+first-party service image in Docker Compose and Helm. No migration, no new settings, no permission
+changes. No manual steps are needed. In 1.1.43:
 
 - **Metafour in the app, sign-in page and emails.** The web app, the sign-in page, in-app help,
   the emails the platform sends and its API descriptions say Metafour. Downloads such as the audit
@@ -417,7 +471,7 @@ TLS (cert-manager ClusterIssuer **or** a pre-created TLS secret).
 ```bash
 helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart \
-  --version 1.1.43 \
+  --version 1.1.44 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=tetrix.yourcompany.com \
@@ -434,7 +488,7 @@ A starter values file is in [`helm/values-example.yaml`](helm/values-example.yam
 A commented customer-safe skeleton is [`helm/values-reference.yaml`](helm/values-reference.yaml).
 The curated parameter catalog (every typical key, Table 1.8-G secret keys, unlicensed
 path, external DBs, opt-in collectors) is **[`HELM.md`](HELM.md)**.
-You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.43`
+You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.44`
 for the machine-readable full catalog.
 
 **Without a license token** (Docker Hub / air-gapped / your own mirror).
@@ -443,7 +497,7 @@ secret first or pods stay in `ImagePullBackOff`:
 
 ```bash
 helm upgrade --install tetrix \
-  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.43 \
+  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.44 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=tetrix.yourcompany.com \

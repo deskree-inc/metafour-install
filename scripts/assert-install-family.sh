@@ -10,14 +10,16 @@
 #
 #   A. scripts/install-family.sh, the one decision, through each of its four
 #      rules: a name in force (every spelling compose accepts, checked against
-#      compose), setup.sh's own state in the bundle, a clean host, and the
-#      refusals. Run with bash, and sourced from zsh;
+#      compose; a fresh bundle's name checked against that project's state on the
+#      host, from .env and from the environment), setup.sh's own state in the
+#      bundle, a clean host, and the refusals. Run with bash, and sourced from zsh;
 #   B. setup.sh --no-start on fresh, installed, pre-seeded and named trees, and on
 #      trees unpacked by install-release.sh, then the REAL `docker compose config`
 #      of each: project, network and volume names, and the updater's own
 #      COMPOSE_PROJECT_NAME (what the in-app upgrade's apply runs under). An
 #      installed tree that receives the new bundle with no setup.sh run (the
-#      in-app upgrade) is read the same way. Every refusal writes nothing;
+#      in-app upgrade) is read the same way. A fresh directory that names an
+#      installed project is refused. Every refusal writes nothing;
 #   C. setup.sh's start path, object-store-preflight.sh included, on a `metafour`
 #      and a `tetrix` tree: every compose call runs under the recorded project.
 #
@@ -318,7 +320,8 @@ esac
 printf 'LICENSE_TOKEN=lic-test\n' >"${T}/.env"
 err="$(FAKE_NO_COMPOSE=1 with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
 case "$err" in
-  *"'docker compose' is not available"*"docker-compose-v2"*) ok "no compose plugin: the refusal says to install it" ;;
+  *"'docker compose' is not available"*"apt-get install docker-compose-v2"*"apt-get install docker-compose-plugin"*)
+    ok "no compose plugin: the refusal says how to install it" ;;
   *) bad "no compose plugin: the refusal does not say so (got: ${err})" ;;
 esac
 
@@ -366,7 +369,7 @@ in_force acme "blanks around =" 'COMPOSE_PROJECT_NAME = acme\n'
 in_force acme "a colon" 'COMPOSE_PROJECT_NAME: acme\n'
 in_force acme "a quoted value with a comment" 'COMPOSE_PROJECT_NAME="acme" # ours\n'
 in_force acme "a duplicate key, the last one" 'COMPOSE_PROJECT_NAME=tetrix\nexport COMPOSE_PROJECT_NAME=acme\n'
-in_force metafour "the recorded metafour install" 'COMPOSE_PROJECT_NAME=metafour\n'
+in_force metafour "the recorded metafour install, re-run" 'POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=metafour\n'
 in_force tetrix2 "a second install named as the old refusal advised" 'POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=tetrix2\n'
 # An empty last assignment names nothing, for compose as here: a fresh bundle on
 # an empty host is then new.
@@ -381,6 +384,85 @@ echo tetrix_postgres-data >"${H}/docker-volumes"; rm "${T}/.env"
 same "$(COMPOSE_PROJECT_NAME=metafour2 decide "$H" "$T")" metafour2 \
   "an explicit COMPOSE_PROJECT_NAME lifts the refusal beside another install"
 
+# Rule 1 on a bundle setup.sh never ran in: the name in force is checked against
+# the host, for THAT project only. Each case runs with the name in .env and in
+# the environment.
+# named VIA NAME WANT LABEL SETUP: a fresh tree on an empty host, then SETUP
+# (evaluated), then the decision with NAME in force through VIA (dotenv or env).
+named() {
+  local via="$1" name="$2" want="$3" label="$4" setup="$5" got
+  rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+  eval "$setup"
+  if [ "$via" = env ]; then
+    got="$(COMPOSE_PROJECT_NAME="$name" decide "$H" "$T")"
+  else
+    printf 'COMPOSE_PROJECT_NAME=%s\n' "$name" >>"${T}/.env"
+    got="$(decide "$H" "$T")"
+  fi
+  same "$got" "$want" "${label} (the name in ${via})"
+}
+# shellcheck disable=SC2016
+{
+  for via in dotenv env; do
+    for p in tetrix metafour metafour2; do
+      named "$via" "$p" refused "a fresh bundle naming ${p} beside a ${p}_* volume is refused" \
+        'echo "${p}_postgres-data" >"${H}/docker-volumes"'
+      named "$via" "$p" refused "a fresh bundle naming ${p} beside only the ${p}_default network is refused" \
+        'echo "${p}_default" >"${H}/docker-networks"'
+      named "$via" "$p" refused "a fresh bundle naming ${p} beside only containers of project ${p} is refused" \
+        'echo "$p" >"${H}/docker-containers"'
+    done
+    named "$via" metafour2 metafour2 \
+      "a fresh bundle naming metafour2 beside every kind of state of OTHER projects is accepted" \
+      'printf "tetrix_postgres-data\nmetafour_postgres-data\nmetafour20_postgres-data\n" >"${H}/docker-volumes"
+       printf "tetrix_default\nmetafour_default\nmetafour2-dev_default\n" >"${H}/docker-networks"
+       printf "tetrix\nmetafour\nmetafour2-dev\n" >"${H}/docker-containers"
+       mkdir -p "${H}/root/opt/tetrix" "${H}/root/opt/metafour"'
+    named "$via" metafour2 metafour2 \
+      "a bundle setup.sh ran in keeps its name beside its own state, with no host check" \
+      'echo "$SECRET" >"${T}/.env"; echo metafour2_postgres-data >"${H}/docker-volumes"
+       echo metafour2_default >"${H}/docker-networks"; echo metafour2 >"${H}/docker-containers"'
+    named "$via" acme acme "an unrelated /opt/acme directory does not refuse a fresh bundle naming acme" \
+      'mkdir -p "${H}/root/opt/acme"'
+    named "$via" metafour2 refused "a fresh bundle naming a project is refused while Docker is down" \
+      'export FAKE_DOCKER_DOWN=1'
+    unset FAKE_DOCKER_DOWN
+  done
+  named dotenv metafour2 metafour2 "a bundle with its own runtime/ keeps its name while Docker is down" \
+    'mkdir "${T}/runtime"; export FAKE_DOCKER_DOWN=1'
+  unset FAKE_DOCKER_DOWN
+  named env MyProj refused "an invalid name is refused, never recorded" ':'
+}
+
+# The rule-1 refusal names the project and where the name came from, lists that
+# project's state only, and suggests a name the host does not hold.
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+printf 'metafour2_postgres-data\nmetafour3_postgres-data\ntetrix_postgres-data\n' >"${H}/docker-volumes"
+printf 'COMPOSE_PROJECT_NAME=metafour2\n' >"${T}/.env"
+err="$(with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *"tetrix: volume"*) bad "the named refusal lists another project's state (got: ${err})" ;;
+  *".env names"*"project 'metafour2'"*"metafour2: volume metafour2_postgres-data"*"copy its .env and runtime/"*"COMPOSE_PROJECT_NAME=metafour4"*)
+    ok "the named refusal names the project, lists its state only, and suggests a free name" ;;
+  *) bad "the named refusal is missing the project, its state or a free name (got: ${err})" ;;
+esac
+rm "${T}/.env"
+err="$(COMPOSE_PROJECT_NAME=metafour2 with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *"the environment names"*"set in your environment"*"export COMPOSE_PROJECT_NAME=metafour4"*)
+    ok "a name from the environment: the refusal says to change it there, not in .env" ;;
+  *) bad "a name from the environment: the refusal does not say to change it there (got: ${err})" ;;
+esac
+
+# An invalid name in .env is reported as such, without compose's text or the value.
+printf 'COMPOSE_PROJECT_NAME=MyProj\n' >"${T}/.env"
+err="$(with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *MyProj*) bad "the invalid-name refusal printed the value (got: ${err})" ;;
+  *"not a valid Compose project name"*) ok "an invalid name in .env is reported as one, without the value" ;;
+  *) bad "an invalid name in .env is not reported as one (got: ${err})" ;;
+esac
+
 # Sourced from zsh, where a careless local name (path, status) breaks the shell.
 rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
 same "$(decide_zsh "$H" "$T")" "metafour record" "sourced from zsh: a fresh bundle on an empty host"
@@ -388,6 +470,11 @@ echo tetrix_postgres-data >"${H}/docker-volumes"
 same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle beside tetrix volumes is refused"
 echo "$SECRET" >"${T}/.env"
 same "$(decide_zsh "$H" "$T")" "tetrix record" "sourced from zsh: an installed bundle keeps tetrix"
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+echo metafour2_postgres-data >"${H}/docker-volumes"; echo COMPOSE_PROJECT_NAME=metafour2 >"${T}/.env"
+same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle naming a project the host holds is refused"
+echo tetrix_postgres-data >"${H}/docker-volumes"
+same "$(decide_zsh "$H" "$T")" "metafour2 keep" "sourced from zsh: a fresh bundle naming a project the host does not hold"
 
 printf '\n── B. setup.sh, then real compose ──\n'
 # B1: a fresh tree on an empty host.
@@ -504,6 +591,20 @@ if (export COMPOSE_PROJECT_NAME=metafour3; run_setup "$HB6" "$B6E"); then
 else
   bad "setup.sh failed with COMPOSE_PROJECT_NAME set: $(tail -3 "${B6E}.setup.log" | tr '\n' ' ')"
 fi
+# A third directory that follows the refusal's own advice to the letter, after
+# B6's metafour2 install has started: its name is now taken.
+echo metafour2_postgres-data >>"${HB6}/docker-volumes"; echo metafour2_default >"${HB6}/docker-networks"
+echo metafour2 >"${HB6}/docker-containers"
+B6T="${WORK}/b6t/tree"; unpack "$B6T"
+cp "${B6T}/.env.example" "${B6T}/.env"; echo COMPOSE_PROJECT_NAME=metafour2 >>"${B6T}/.env"
+expect_refusal "$HB6" "$B6T" "a third directory naming metafour2 beside B6's metafour2 install"
+# A fresh directory that names the installed project, in .env or the environment.
+B6N="${WORK}/b6n/tree"; unpack "$B6N"
+cp "${B6N}/.env.example" "${B6N}/.env"; echo COMPOSE_PROJECT_NAME=tetrix >>"${B6N}/.env"
+expect_refusal "$HB6" "$B6N" "a new directory whose .env names tetrix beside tetrix volumes"
+rm "${B6N}/.env"
+COMPOSE_PROJECT_NAME=tetrix expect_refusal "$HB6" "$B6N" \
+  "a new directory with COMPOSE_PROJECT_NAME=tetrix exported, beside tetrix volumes"
 HB6M="${WORK}/b6m/host"; new_host "$HB6M"; echo metafour_postgres-data >"${HB6M}/docker-volumes"
 B6M="${WORK}/b6m/tree"; unpack "$B6M"
 expect_refusal "$HB6M" "$B6M" "new directory beside metafour volumes"

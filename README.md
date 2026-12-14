@@ -749,7 +749,7 @@ mirroring a chart change, refresh the lock with
 | License paste fails with `unknown_kid` | Re-run `./scripts/setup.sh`, recreate `licensing`, then re-paste |
 | Setup fails fetching ops keys | Need network to `ops.deskree.com` |
 | `exec format error` / `Exited (255)` on frontend or collectors-* | Bundles up to 0.9.0 pinned those services to `linux/arm64`; on an x86-64 host without QEMU binfmt they cannot start. Upgrade the bundle — nothing to set in `.env` (stale `FRONTEND_PLATFORM`/`COLLECTORS_PLATFORM` lines are ignored). |
-| `unknown flag: --quiet` / `docker compose` not a command | Install Compose v2 (`docker-compose-v2` on Ubuntu). `setup.sh` installs the plugin when `apt-get` is present. Do not pass `--quiet` to `docker compose pull`. |
+| `unknown flag: --quiet` / `docker compose` not a command / `'docker compose' is not available` | Install Compose v2 (`docker-compose-v2` on Ubuntu), then re-run `./scripts/setup.sh`. It needs the plugin from its first step, to read the project name. Do not pass `--quiet` to `docker compose pull`. |
 
 Paste a real Deskree-issued license token in the SPA after sign-in (or set
 `LICENSE_TOKEN` in `.env` and recreate `licensing`).

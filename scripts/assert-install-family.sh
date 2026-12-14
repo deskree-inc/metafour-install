@@ -313,6 +313,15 @@ case "$err" in
   *) bad "the refusal does not list the state or the runtime/ move (got: ${err})" ;;
 esac
 
+# An engine-only host is told the compose plugin is missing, not that its .env
+# cannot be parsed.
+printf 'LICENSE_TOKEN=lic-test\n' >"${T}/.env"
+err="$(FAKE_NO_COMPOSE=1 with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *"'docker compose' is not available"*"docker-compose-v2"*) ok "no compose plugin: the refusal says to install it" ;;
+  *) bad "no compose plugin: the refusal does not say so (got: ${err})" ;;
+esac
+
 # The refusal for an unreadable .env names the line but never prints its value,
 # which may be a secret.
 rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
@@ -489,6 +498,7 @@ fi
 # A name given only in the environment is recorded for a fresh bundle, so a bare
 # `docker compose` later (expect_compose runs without it) cannot fall back to tetrix.
 B6E="${WORK}/b6e/tree"; unpack "$B6E"
+# shellcheck disable=SC2030  # the name is for this one run only
 if (export COMPOSE_PROJECT_NAME=metafour3; run_setup "$HB6" "$B6E"); then
   expect_compose "$B6E" metafour3 "a name given only in the environment, then compose without it"
 else
@@ -518,31 +528,37 @@ fi
 printf '\n── C. setup.sh start path and object-store-preflight.sh ──\n'
 # setup.sh without --no-start on each installed tree. The stub engine starts
 # nothing, so the run ends after `up -d` and the provisioning checks; every
-# compose call it and object-store-preflight.sh make is in the log.
+# compose call it and object-store-preflight.sh make is in the log. HOW, when
+# given, runs it with an empty COMPOSE_PROJECT_NAME exported, which compose
+# reads as "no name" and would let it fall back to the file's `tetrix`.
 start_case() {
-  local tree="$1" host="$2" want="$3" other="$4" log="${1}.docker.log" n
+  local tree="$1" host="$2" want="$3" other="$4" how="${5:-}" log="${1}.docker.log" n label
+  label="${want} tree${how:+ (${how})}"
   : >"$log"
-  if ! (cd "$tree" && OPENAI_API_KEY=sk-assert-install-family TETRIX_IMAGE_ORIGIN='' \
+  # shellcheck disable=SC2031  # the empty name is for this one run only
+  if ! (cd "$tree" && { [ -z "$how" ] || export COMPOSE_PROJECT_NAME=''; } \
+        && OPENAI_API_KEY=sk-assert-install-family TETRIX_IMAGE_ORIGIN='' \
         TETRIX_DOCKER_CONFIG_DIR="${WORK}/docker-config" \
         DOCKER_ARGV_LOG="$log" with_host "$host" bash scripts/setup.sh </dev/null \
         >"${tree}.start.log" 2>&1); then
-    bad "${want} tree: setup.sh start path failed: $(tail -3 "${tree}.start.log" | tr '\n' ' ')"
+    bad "${label}: setup.sh start path failed: $(tail -3 "${tree}.start.log" | tr '\n' ' ')"
     return
   fi
   n="$(grep -c '^compose\[' "$log")"
   if [ "${n:-0}" -gt 0 ] && ! grep '^compose\[' "$log" | grep -v "^compose\[${want}\] " >/dev/null; then
-    ok "${want} tree: all ${n} compose calls of setup.sh ran under project ${want}"
+    ok "${label}: all ${n} compose calls of setup.sh ran under project ${want}"
   else
-    bad "${want} tree: setup.sh made ${n:-0} compose calls, projects: $(grep -o '^compose\[[^]]*\]' "$log" | sort -u | tr '\n' ' ')"
+    bad "${label}: setup.sh made ${n:-0} compose calls, projects: $(grep -o '^compose\[[^]]*\]' "$log" | sort -u | tr '\n' ' ')"
   fi
   if grep -qx "volume inspect ${want}_minio-data" "$log" && ! grep -q "${other}_" "$log"; then
-    ok "${want} tree: object-store-preflight.sh checked ${want}_minio-data and nothing of ${other}"
+    ok "${label}: object-store-preflight.sh checked ${want}_minio-data and nothing of ${other}"
   else
-    bad "${want} tree: object-store-preflight.sh volume calls: $(grep '^volume' "$log" | tr '\n' ' ')"
+    bad "${label}: object-store-preflight.sh volume calls: $(grep '^volume' "$log" | tr '\n' ' ')"
   fi
 }
 start_case "$B1" "$HB1" metafour tetrix
 start_case "$B2" "$HB2" tetrix metafour
+start_case "$B1" "$HB1" metafour tetrix "an empty COMPOSE_PROJECT_NAME exported"
 
 if [ "$FAIL" -gt 0 ]; then
   printf '\nFAIL: %d install-family assertion(s) failed (%d passed)\n' "$FAIL" "$PASS" >&2

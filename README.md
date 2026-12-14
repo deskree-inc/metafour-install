@@ -587,9 +587,10 @@ Put your Deskree license token in `.env` as `LICENSE_TOKEN=…` **before** setup
   install, and `tetrix` for an install set up before `setup.sh` recorded the name, so an existing
   stack keeps its volumes. A name already in `.env` is kept. Never change it afterwards
 - On a first setup in this directory, refuse and write nothing when Docker is not running, or
-  when the host already holds volumes, a network or containers of the project this directory
-  would use. The refusal lists them and the ways forward. A directory `setup.sh` has already run
-  in goes ahead with its own name, even while Docker is down
+  when the host already holds another install's volumes, network or containers: of `tetrix` or
+  `metafour` when this directory names no project, or of the project it names in `.env` or the
+  environment. The refusal lists them and the ways forward. A directory `setup.sh` has already
+  run in goes ahead with its own name, even while Docker is down
 - **Prompt only for `OPENAI_API_KEY`** (or `export OPENAI_API_KEY=sk-...` first)
 - Auto-generate unset passwords / Keycloak secrets into `.env`
 - Generate TLS certs and Traefik routes
@@ -603,11 +604,11 @@ instead, read the error above it. An image pull that failed with `EOF` or a time
 
 **One install per project name.** The Compose project name also names the volumes
 (`metafour_postgres-data`, …), the containers and the network. `setup.sh` records it in `.env` on
-the first run and keeps it from then on. A new directory is refused when the host already holds
-state of the project it would use, whether that name is the default or one set in `.env` or the
-environment, and the refusal says how to proceed. A second install on the same Docker host needs
-a `COMPOSE_PROJECT_NAME` of its own, one no install on the host uses, in `.env` before its first
-setup.
+the first run and keeps it from then on. A new directory that names no project is refused when
+the host holds `tetrix` or `metafour` state, and one that names a project in `.env` or the
+environment is refused when the host holds that project's state. The refusal says how to proceed.
+A second install on the same Docker host needs a `COMPOSE_PROJECT_NAME` of its own, one no
+install on the host uses, in `.env` before its first setup.
 
 | What | URL |
 |------|-----|
@@ -677,10 +678,10 @@ docker compose --profile updater up -d updater
 **Manual:** download the next `deploy-docker-<version>.tgz` from this repo's
 [Releases](https://github.com/deskree-inc/tetrix-install/releases), then run these commands in
 the directory the stack was installed into. A release unpacked into a second directory holds none
-of the stack's secrets. `setup.sh` refuses to set up there while the host holds that stack's
-volumes, network or containers, including when the new directory names the stack's own project.
-It does not copy or move anything, so a name the host does not hold would start a separate,
-empty install.
+of the stack's secrets. If that directory names no project, `setup.sh` refuses to set up there
+while the host holds `tetrix` or `metafour` volumes, network or containers. If it names the
+stack's project, `setup.sh` refuses while the host holds that project's state. Any other name
+starts a separate, empty install, and `setup.sh` copies nothing from the old directory.
 
 ```bash
 cd ~/tetrix-docker

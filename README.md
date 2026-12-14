@@ -586,8 +586,10 @@ Put your Deskree license token in `.env` as `LICENSE_TOKEN=…` **before** setup
 - Record the Compose project name in `.env` as `COMPOSE_PROJECT_NAME`: `metafour` for a new
   install, and `tetrix` for an install set up before `setup.sh` recorded the name, so an existing
   stack keeps its volumes. A name already in `.env` is kept. Never change it afterwards
-- Refuse, writing nothing, when Docker is not running, or when this directory is new but the host
-  holds another install's volumes. The refusal lists them and the ways forward
+- On a first setup in this directory, refuse and write nothing when Docker is not running, or
+  when the host already holds volumes, a network or containers of the project this directory
+  would use. The refusal lists them and the ways forward. A directory `setup.sh` has already run
+  in goes ahead with its own name, even while Docker is down
 - **Prompt only for `OPENAI_API_KEY`** (or `export OPENAI_API_KEY=sk-...` first)
 - Auto-generate unset passwords / Keycloak secrets into `.env`
 - Generate TLS certs and Traefik routes
@@ -601,9 +603,11 @@ instead, read the error above it. An image pull that failed with `EOF` or a time
 
 **One install per project name.** The Compose project name also names the volumes
 (`metafour_postgres-data`, …), the containers and the network. `setup.sh` records it in `.env` on
-the first run and keeps it from then on. A new directory on a host that already holds another
-install's volumes is refused, and the refusal says how to proceed. A second install on the same
-Docker host needs its own `COMPOSE_PROJECT_NAME` in `.env` before its first setup.
+the first run and keeps it from then on. A new directory is refused when the host already holds
+state of the project it would use, whether that name is the default or one set in `.env` or the
+environment, and the refusal says how to proceed. A second install on the same Docker host needs
+a `COMPOSE_PROJECT_NAME` of its own, one no install on the host uses, in `.env` before its first
+setup.
 
 | What | URL |
 |------|-----|
@@ -672,8 +676,11 @@ docker compose --profile updater up -d updater
 
 **Manual:** download the next `deploy-docker-<version>.tgz` from this repo's
 [Releases](https://github.com/deskree-inc/tetrix-install/releases), then run these commands in
-the directory the stack was installed into. A release unpacked into a second directory beside a
-running stack holds none of its secrets, so `setup.sh` refuses to run there.
+the directory the stack was installed into. A release unpacked into a second directory holds none
+of the stack's secrets. `setup.sh` refuses to set up there while the host holds that stack's
+volumes, network or containers, including when the new directory names the stack's own project.
+It does not copy or move anything, so a name the host does not hold would start a separate,
+empty install.
 
 ```bash
 cd ~/tetrix-docker
@@ -739,8 +746,9 @@ mirroring a chart change, refresh the lock with
 | `pull access denied` / `unauthorized` for `deskree/*` | Credential expired (≤ 1 h). `./scripts/registry-login.sh`, then retry. Install `./scripts/install-credential-timer.sh` on long-lived hosts. |
 | No licence, or air-gapped host | Set `TETRIX_IMAGE_ORIGIN=` and `TETRIX_BROKER_ENABLED=false` in `.env` |
 | Blank UI / crypto errors | Re-run `./scripts/setup.sh` (fixes `/etc/hosts` + certs) |
-| `REFUSING TO SET UP: setup.sh has not run in this directory before` | This directory is new, and the host holds another install's volumes, network or containers, which the message lists. To upgrade that install, run `setup.sh` in its own directory. To move it here, copy its `.env` and `runtime/` (`runtime/vault.env` holds the only copy of the Vault unseal key). For a separate install, set your own `COMPOSE_PROJECT_NAME` in `.env`. Never `docker compose down -v` here to get past it: that deletes the other install's data. |
+| `REFUSING TO SET UP: setup.sh has not run in this directory before` | This directory is new, and the host holds another install's volumes, network, containers or `/opt/<project>` directory, which the message lists. A project name set in `.env` or the environment is refused too when the host holds that project's state. To upgrade that install, run `setup.sh` in its own directory. To move it here, copy its `.env` and `runtime/` (`runtime/vault.env` holds the only copy of the Vault unseal key). For a separate install, set a `COMPOSE_PROJECT_NAME` in `.env` that no install on the host uses (the message suggests one). Never `docker compose down -v` here to get past it: that deletes the other install's data. |
 | `ERROR: Docker is not answering, and setup.sh has not run in this directory before` | Start Docker, then re-run `./scripts/setup.sh`. A first setup needs Docker to check the host for another install. |
+| `ERROR: docker compose cannot read <directory>/.env` | Compose cannot parse `.env`. The message gives the line number, but not compose's own text, which can quote a secret. Run `docker compose config` in this directory to see it, fix that line, then re-run `./scripts/setup.sh`. If the message says the project name is not valid, `COMPOSE_PROJECT_NAME` must use lowercase letters, digits, `-` or `_`, and start with a letter or digit. |
 | `Install FAILED: 'docker compose up -d' exited … before it started anything` | Usually an image pull. `EOF`, timeout or reset: re-run `./scripts/setup.sh`. `unauthorized`: `./scripts/registry-login.sh`, then re-run. |
 | `Get "https://registry.deskree.com/token?…": EOF` on image pulls (often several at once) | The registry login request was too large for a network that drops big first packets (broken path-MTU discovery). Fixed on Deskree's side on 2026-12-10: credentials issued since then are about half the size. Run `./scripts/registry-login.sh` to get a fresh one, then re-run `./scripts/setup.sh`. On Helm, the credential refresh replaces it within the hour. If it still fails with a fresh credential, ask your network team to check MTU / MSS clamping on the path to `registry.deskree.com`. |
 | `password authentication failed` | This `.env` does not match the volumes' passwords. Usually `.env` here belongs to a different install than the volumes. Run `docker compose config \| grep '^name:'` and check that it names the stack you mean: another install's data sits under that name. Only for this directory's own stack, and only to discard its data: `docker compose down -v`, then `./scripts/setup.sh` |
@@ -749,7 +757,7 @@ mirroring a chart change, refresh the lock with
 | License paste fails with `unknown_kid` | Re-run `./scripts/setup.sh`, recreate `licensing`, then re-paste |
 | Setup fails fetching ops keys | Need network to `ops.deskree.com` |
 | `exec format error` / `Exited (255)` on frontend or collectors-* | Bundles up to 0.9.0 pinned those services to `linux/arm64`; on an x86-64 host without QEMU binfmt they cannot start. Upgrade the bundle — nothing to set in `.env` (stale `FRONTEND_PLATFORM`/`COLLECTORS_PLATFORM` lines are ignored). |
-| `unknown flag: --quiet` / `docker compose` not a command / `'docker compose' is not available` | Install Compose v2 (`docker-compose-v2` on Ubuntu), then re-run `./scripts/setup.sh`. It needs the plugin from its first step, to read the project name. Do not pass `--quiet` to `docker compose pull`. |
+| `unknown flag: --quiet` / `docker compose` not a command / `'docker compose' is not available` | Install the Compose v2 plugin, v2.24 or later: `docker-compose-v2` with Ubuntu's `docker.io`, `docker-compose-plugin` with Docker's own packages. Then re-run `./scripts/setup.sh`. It needs the plugin from its first step, to read the project name. Do not pass `--quiet` to `docker compose pull`. |
 
 Paste a real Deskree-issued license token in the SPA after sign-in (or set
 `LICENSE_TOKEN` in `.env` and recreate `licensing`).

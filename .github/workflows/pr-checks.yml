@@ -37,8 +37,8 @@ jobs:
           scripts/assert-download-latest.sh
       # Offline (a stub docker engine, the real compose CLI): a new install is born
       # `metafour`, an installed one keeps `tetrix`, a name already in force wins, and
-      # a new directory beside another install's volumes is refused before .env is
-      # written. zsh: the resolver must also work when sourced from it.
+      # a new directory beside another install's volumes, or naming a project the host
+      # already holds, is refused before .env is written. zsh: the resolver must also work when sourced from it.
       - name: Compose project name — new installs metafour, installed stacks keep tetrix
         run: |
           set -euo pipefail

@@ -208,27 +208,23 @@ run_setup() {
      bash scripts/setup.sh --no-start </dev/null >"${tree}.setup.log" 2>&1)
 }
 
-# A refused setup.sh exits non-zero, leaves no .env, runtime/ or certs/ behind
-# (or, with a .env already there, leaves it byte for byte), and refuses again.
+# What setup.sh writes into TREE: .env, runtime/ and certs/, with contents.
+written() { (cd "$1" && find .env runtime certs -type f -exec cksum {} + 2>/dev/null; find .env runtime certs 2>/dev/null) | LC_ALL=C sort; }
+
+# A refused setup.sh exits non-zero, leaves .env, runtime/ and certs/ as they
+# were (absent, or the operator's own), and refuses again.
 expect_refusal() {
-  local host="$1" tree="$2" label="$3" before="${2}.env-before" left="" run
-  rm -f "$before"; [ -f "${tree}/.env" ] && cp "${tree}/.env" "$before"
+  local host="$1" tree="$2" label="$3" before run
+  before="$(written "$tree")"
   for run in first second; do
     if run_setup "$host" "$tree"; then
       bad "${label}: setup.sh ran (${run} run), want a refusal"; return
     fi
   done
-  if [ -f "$before" ]; then
-    cmp -s "$before" "${tree}/.env" || left=" .env-changed"
-  else
-    [ -e "${tree}/.env" ] && left=" .env"
-  fi
-  [ -e "${tree}/runtime" ] && left="${left} runtime/"
-  [ -e "${tree}/certs" ] && left="${left} certs/"
-  if [ -z "$left" ]; then
+  if [ "$(written "$tree")" = "$before" ]; then
     ok "${label}: setup.sh refuses, twice, and writes nothing"
   else
-    bad "${label}: setup.sh refused but left:${left}"
+    bad "${label}: setup.sh refused but changed: $(diff <(printf '%s\n' "$before") <(written "$tree") | tr '\n' ' ')"
   fi
 }
 
@@ -264,8 +260,13 @@ case_() {
   case_ tetrix "a .env with a generated POSTGRES_PASSWORD keeps tetrix" 'echo "$SECRET" >"${T}/.env"'
   case_ tetrix "POSTGRES_PASSWORD in a spelling compose accepts (export, spaces, quotes) keeps tetrix" \
     'echo "export POSTGRES_PASSWORD = \"x y\"" >"${T}/.env"'
-  case_ tetrix "a runtime/ dir keeps tetrix" 'mkdir "${T}/runtime"'
-  case_ tetrix "a certs/ dir keeps tetrix" 'mkdir "${T}/certs"'
+  case_ tetrix "a generated POSTGRES_PASSWORD with runtime/ and certs/ keeps tetrix beside tetrix state" \
+    'echo "$SECRET" >"${T}/.env"; mkdir "${T}/runtime" "${T}/certs"; echo tetrix_postgres-data >"${H}/docker-volumes"'
+  # runtime/ and certs/ are not evidence: setup.sh writes them after the
+  # password, and certs/ may be the operator's own TLS.
+  case_ metafour "an empty runtime/ on a clean host is not an install: metafour" 'mkdir "${T}/runtime"'
+  case_ metafour "the operator's own certs/ on a clean host are not an install: metafour" \
+    'mkdir "${T}/certs"; : >"${T}/certs/cert.pem"; : >"${T}/certs/key.pem"'
   case_ tetrix "an installed bundle keeps tetrix while Docker is down" \
     'echo "$SECRET" >"${T}/.env"; export FAKE_DOCKER_DOWN=1'
   unset FAKE_DOCKER_DOWN
@@ -296,6 +297,12 @@ case_() {
     'printf "metafour_postgres-data\ntetrix_postgres-data\n" >"${H}/docker-volumes"'
   case_ refused "a pre-seeded .env beside a tetrix install is still a fresh bundle: refused" \
     'cp "${T}/.env.example" "${T}/.env"; echo tetrix_postgres-data >"${H}/docker-volumes"'
+  case_ refused "an empty runtime/ beside tetrix state is refused" \
+    'mkdir "${T}/runtime"; echo tetrix_postgres-data >"${H}/docker-volumes"; echo tetrix_default >"${H}/docker-networks"'
+  case_ refused "the operator's own certs/ beside tetrix state are refused" \
+    'mkdir "${T}/certs"; : >"${T}/certs/cert.pem"; : >"${T}/certs/key.pem"; echo tetrix_postgres-data >"${H}/docker-volumes"'
+  case_ refused "a .env naming tetrix plus certs/ beside tetrix state is refused" \
+    'echo COMPOSE_PROJECT_NAME=tetrix >"${T}/.env"; mkdir "${T}/certs"; echo tetrix_postgres-data >"${H}/docker-volumes"'
   case_ refused "a .env compose cannot read is refused" 'printf "COMPOSE_PROJECT_NAME=\"acme\n" >"${T}/.env"'
   # A compose that prints no `name:` line is not "no name set": an installed
   # .env naming acme must not be read as unnamed and rewritten.
@@ -349,7 +356,9 @@ esac
 rm -rf "$H"; new_host "$H"; O="${H}/root/opt/tetrix"; mkdir -p "${H}/root/opt"; new_tree "$O"
 same "$(decide "$H" "$O")" metafour "a fresh bundle in /opt/tetrix is new"
 mkdir "${O}/runtime"
-same "$(decide "$H" "$O")" tetrix "the same bundle with its own runtime/ keeps tetrix"
+same "$(decide "$H" "$O")" metafour "the same bundle with only its own runtime/ is still new"
+echo "$SECRET" >"${O}/.env"
+same "$(decide "$H" "$O")" tetrix "the same bundle with its own generated POSTGRES_PASSWORD keeps tetrix"
 
 # Rule 1: a name in force wins over any evidence, in every spelling compose
 # accepts, and the last assignment is the one in force. Each case is checked
@@ -442,8 +451,11 @@ named() {
       'export FAKE_DOCKER_DOWN=1'
     unset FAKE_DOCKER_DOWN
   done
-  named dotenv metafour2 metafour2 "a bundle with its own runtime/ keeps its name while Docker is down" \
-    'mkdir "${T}/runtime"; export FAKE_DOCKER_DOWN=1'
+  named dotenv metafour2 metafour2 "a bundle with a generated POSTGRES_PASSWORD keeps its name while Docker is down" \
+    'echo "$SECRET" >"${T}/.env"; export FAKE_DOCKER_DOWN=1'
+  unset FAKE_DOCKER_DOWN
+  named dotenv metafour2 refused "a bundle with only runtime/ and certs/ is refused while Docker is down" \
+    'mkdir "${T}/runtime" "${T}/certs"; export FAKE_DOCKER_DOWN=1'
   unset FAKE_DOCKER_DOWN
   named env MyProj refused "an invalid name is refused, never recorded" ':'
 }
@@ -625,6 +637,17 @@ expect_refusal "$HB6" "$B6N" "a new directory whose .env names tetrix beside tet
 rm "${B6N}/.env"
 COMPOSE_PROJECT_NAME=tetrix expect_refusal "$HB6" "$B6N" \
   "a new directory with COMPOSE_PROJECT_NAME=tetrix exported, beside tetrix volumes"
+# runtime/ or certs/ in a new directory is not an earlier setup.sh run here: an
+# empty runtime/, the operator's own TLS in certs/, and a .env naming tetrix with
+# certs/ are each refused beside tetrix state, and the operator's files are kept.
+B6R="${WORK}/b6r/tree"; unpack "$B6R"; mkdir "${B6R}/runtime"
+expect_refusal "$HB6" "$B6R" "a new directory with an empty runtime/ beside tetrix volumes"
+B6C="${WORK}/b6c/tree"; unpack "$B6C"; mkdir "${B6C}/certs"
+openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout "${B6C}/certs/key.pem" \
+  -out "${B6C}/certs/cert.pem" -subj /CN=own.example >/dev/null 2>&1
+expect_refusal "$HB6" "$B6C" "a new directory with the operator's own certs/ beside tetrix volumes"
+echo COMPOSE_PROJECT_NAME=tetrix >"${B6C}/.env"
+expect_refusal "$HB6" "$B6C" "a new directory whose .env names tetrix, with certs/, beside tetrix volumes"
 HB6M="${WORK}/b6m/host"; new_host "$HB6M"; echo metafour_postgres-data >"${HB6M}/docker-volumes"
 B6M="${WORK}/b6m/tree"; unpack "$B6M"
 expect_refusal "$HB6M" "$B6M" "new directory beside metafour volumes"
@@ -634,6 +657,21 @@ if run_setup "$HB7" "$B7"; then
   expect_compose "$B7" metafour "new directory on an empty host"
 else
   bad "setup.sh failed in a new directory on an empty host: $(tail -3 "${B7}.setup.log" | tr '\n' ' ')"
+fi
+# The operator's own certs/ on an empty host: born metafour, and the certs kept.
+B7C="${WORK}/b7c/tree"; unpack "$B7C"; mkdir "${B7C}/certs"
+openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout "${B7C}/certs/key.pem" \
+  -out "${B7C}/certs/cert.pem" -subj /CN=own.example >/dev/null 2>&1
+cp "${B7C}/certs/cert.pem" "${B7C}.own-cert.pem"
+if run_setup "$HB7" "$B7C"; then
+  expect_compose "$B7C" metafour "the operator's own certs/ on an empty host"
+  if cmp -s "${B7C}.own-cert.pem" "${B7C}/certs/cert.pem"; then
+    ok "the operator's own certs/ on an empty host: setup.sh keeps cert.pem"
+  else
+    bad "the operator's own certs/ on an empty host: setup.sh replaced cert.pem"
+  fi
+else
+  bad "setup.sh failed with the operator's own certs/: $(tail -3 "${B7C}.setup.log" | tr '\n' ' ')"
 fi
 
 # B8: a metafour install keeps its name when tetrix state turns up later.

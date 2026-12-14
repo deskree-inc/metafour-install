@@ -28,9 +28,11 @@
 #      Otherwise it is refused as in rule 4: a fresh directory that names an
 #      installed project would put new passwords on its database, and a later
 #      `docker compose down -v` there would delete it.
-#   2. setup.sh has run in this bundle (a non-empty POSTGRES_PASSWORD in .env, or
-#      runtime/ or certs/, the first things it writes): `tetrix`, the name every
-#      install made before the record runs under.
+#   2. setup.sh has run in this bundle: `tetrix`, the name every install made
+#      before the record runs under. The only evidence is a non-empty
+#      POSTGRES_PASSWORD in .env, as compose reads it, which setup.sh generates
+#      before it writes anything else. runtime/ and certs/ are not evidence:
+#      setup.sh creates them later, and an operator may bring certs/ of their own.
 #   3. Docker answers and this host holds no state of either project: `metafour`.
 #   4. Anything else is refused (exit 3), before .env is written: Docker or its
 #      compose plugin not answering, a .env compose cannot read, or another
@@ -195,8 +197,8 @@ EOF
     return 3
   fi
   named="$(sed -n 's/^name=//p' <<<"$dotenv")"
-  if [ "$(sed -n 's/^generated=//p' <<<"$dotenv")" = yes ] \
-     || [ -d "${bundle}/runtime" ] || [ -d "${bundle}/certs" ]; then
+  # Rule 2's evidence.
+  if [ "$(sed -n 's/^generated=//p' <<<"$dotenv")" = yes ]; then
     generated=yes
   fi
 

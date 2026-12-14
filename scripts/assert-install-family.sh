@@ -387,25 +387,30 @@ printf 'COMPOSE_PROJECT_NAME=acme\nCOMPOSE_PROJECT_NAME=\n' >"${T}/.env"
 same "$(decide "$H" "$T")/$(compose_name "$T")" metafour/tetrix \
   "an empty last assignment names nothing (compose falls back to the file's tetrix; the resolver decides)"
 printf 'COMPOSE_PROJECT_NAME=acme\n' >"${T}/.env"
-same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" other \
-  "COMPOSE_PROJECT_NAME in the environment beats .env, as it does for compose"
+same "$(COMPOSE_PROJECT_NAME=acme decide "$H" "$T")" acme \
+  "the environment and .env naming the same project: that project"
 echo tetrix_postgres-data >"${H}/docker-volumes"; rm "${T}/.env"
 same "$(COMPOSE_PROJECT_NAME=metafour2 decide "$H" "$T")" metafour2 \
   "an explicit COMPOSE_PROJECT_NAME lifts the refusal beside another install"
-# An environment name over a .env name on a fresh bundle: .env's name is the one
-# in force once the environment no longer sets it, so the host is checked for both.
-printf 'COMPOSE_PROJECT_NAME=tetrix\n' >"${T}/.env"
-same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" refused \
-  "a fresh bundle whose .env names tetrix beside tetrix volumes is refused under another exported name"
-err="$(COMPOSE_PROJECT_NAME=other with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+# The environment and .env naming two projects: setup.sh would run under one and
+# a later plain `docker compose` under the other. Refused for every bundle, fresh
+# or installed, on any host, Docker down included.
+new_host "$H"
+printf 'COMPOSE_PROJECT_NAME=metafour2\n' >"${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=metafour3 decide "$H" "$T")" refused \
+  "a fresh bundle with metafour3 exported and metafour2 in .env on a clean host is refused"
+printf 'POSTGRES_PASSWORD=pw-secret-canary\nCOMPOSE_PROJECT_NAME=metafour2\n' >"${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=tetrix decide "$H" "$T")" refused \
+  "an installed metafour2 bundle with tetrix exported is refused"
+same "$(COMPOSE_PROJECT_NAME=tetrix FAKE_DOCKER_DOWN=1 decide "$H" "$T")" refused \
+  "an installed metafour2 bundle with tetrix exported is refused while Docker is down"
+err="$(COMPOSE_PROJECT_NAME=tetrix with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
 case "$err" in
-  *"environment names"*"project 'other' and .env names 'tetrix'"*"tetrix: volume tetrix_postgres-data"*)
-    ok "the refusal names both the exported and the .env project" ;;
-  *) bad "the refusal does not name both projects (got: ${err})" ;;
+  *pw-secret-canary*) bad "the env/.env refusal printed a .env value (got: ${err})" ;;
+  *"is 'tetrix' in your environment and 'metafour2' in"*"unset COMPOSE_PROJECT_NAME"*"in .env"*)
+    ok "the env/.env refusal names both projects, says to unset one or edit .env, and prints no other value" ;;
+  *) bad "the env/.env refusal does not name both projects and the ways out (got: ${err})" ;;
 esac
-printf 'COMPOSE_PROJECT_NAME=acme\n' >"${T}/.env"
-same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" other \
-  "a fresh bundle under an exported name whose .env names a project the host does not hold"
 
 # Rule 1 on a bundle setup.sh never ran in: the name in force is checked against
 # the host, for THAT project only. Each case runs with the name in .env and in
@@ -507,6 +512,9 @@ same "$(COMPOSE_PROJECT_NAME=metafour2 decide_zsh "$H" "$T")" "metafour2 record"
 same "$(COMPOSE_PROJECT_NAME=MyProj decide_zsh "$H" "$T")" refused "sourced from zsh: an invalid exported name is refused"
 same "$(COMPOSE_PROJECT_NAME=tetrix decide_zsh "$H" "$T")" refused \
   "sourced from zsh: an exported name the host holds is refused"
+printf 'POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=metafour2\n' >"${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=metafour3 decide_zsh "$H" "$T")" refused \
+  "sourced from zsh: the environment and .env naming two projects is refused"
 
 printf '\n── B. setup.sh, then real compose ──\n'
 # B1: a fresh tree on an empty host.
@@ -611,6 +619,8 @@ expect_refusal "$HB6" "$B6" "new directory beside tetrix volumes"
 cp "${B6}/.env.example" "${B6}/.env"; echo COMPOSE_PROJECT_NAME=metafour2 >>"${B6}/.env"
 if run_setup "$HB6" "$B6"; then
   expect_compose "$B6" metafour2 "the refusal's second-install option (a name in .env)"
+  COMPOSE_PROJECT_NAME=tetrix expect_refusal "$HB6" "$B6" \
+    "the installed metafour2 directory re-run with tetrix exported"
 else
   bad "setup.sh failed after naming a project: $(tail -3 "${B6}.setup.log" | tr '\n' ' ')"
 fi
@@ -652,6 +662,10 @@ HB6M="${WORK}/b6m/host"; new_host "$HB6M"; echo metafour_postgres-data >"${HB6M}
 B6M="${WORK}/b6m/tree"; unpack "$B6M"
 expect_refusal "$HB6M" "$B6M" "new directory beside metafour volumes"
 HB7="${WORK}/b7/host"; new_host "$HB7"
+B7X="${WORK}/b7x/tree"; unpack "$B7X"
+cp "${B7X}/.env.example" "${B7X}/.env"; echo COMPOSE_PROJECT_NAME=metafour2 >>"${B7X}/.env"
+COMPOSE_PROJECT_NAME=metafour3 expect_refusal "$HB7" "$B7X" \
+  "a new directory with metafour3 exported and metafour2 in .env, on an empty host"
 B7="${WORK}/b7/tree"; unpack "$B7"
 if run_setup "$HB7" "$B7"; then
   expect_compose "$B7" metafour "new directory on an empty host"

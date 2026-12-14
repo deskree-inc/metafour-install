@@ -4,7 +4,7 @@
 # A customer install's 0.8.41 lock wanted tetrix-licensing:sha-48d76f3 (amd64 child
 # sha256:8b99820c… moved → MANIFEST_UNKNOWN) and tetrixaidb{,-remote}:sha-7dd9f22
 # (also unpublished on GHCR). sha-48d76f3 resolves again, but not to the bytes that
-# lock recorded, so it stays forbidden. Current pins match Helm 1.1.43, which moves every first-party
+# lock recorded, so it stays forbidden. Current pins match Helm 1.1.44, unchanged from Helm 1.1.43, which moves every first-party
 # image except audit-logs to its repository's main, the merge that makes the product show Metafour,
 # and puts the admin-api/licensing/updater trio on one build again in Compose and Helm. The pins
 # (daemon/remote sha-a74f7f2 is tetrix-ee main a74f7f2, the merge of #294, Docker Build & Push run
@@ -99,7 +99,7 @@ required_env = (
 )
 for needle, label in required_env:
     if needle not in env:
-        errors.append(f".env.example must pin {needle} (Helm 1.1.43)")
+        errors.append(f".env.example must pin {needle} (Helm 1.1.44)")
 
 # Collectors and the pack runner are two images built from one tetrix-collectors commit, so they
 # share a tag. Each gets its own needle: a future release may publish one without the other, and a
@@ -154,6 +154,6 @@ print("ok")
 PY
 
 if [[ "$fail" -eq 0 ]]; then
-  ok "public compose pins match Helm 1.1.43 published tags and does not pass --quiet"
+  ok "public compose pins match Helm 1.1.44 published tags and does not pass --quiet"
 fi
 exit "$fail"

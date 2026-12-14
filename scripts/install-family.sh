@@ -89,8 +89,16 @@ install_family_dotenv() {
 # host, "<project>: <what>". Exit 2 when docker cannot be asked.
 # install_family_host_state BUNDLE PROJECT...
 install_family_host_state() {
-  local root="${INSTALL_FAMILY_HOST_ROOT:-}" here family opt volumes networks containers
+  local root="${INSTALL_FAMILY_HOST_ROOT:-}" probe=install-family-probe here family opt \
+    declared v volumes networks containers
   here="$(cd "$1" && pwd -P)"; shift
+  # The volumes this bundle declares, as compose names them under a probe
+  # project, so that another project whose name merely starts with "<project>_"
+  # does not count. When compose cannot say, every "<project>_" volume counts:
+  # a failure here must refuse, never accept.
+  declared="$(cd "$here" && docker compose -p "$probe" config --no-interpolate 2>/dev/null \
+    | awk '/^[^ ]/ { v = ($0 == "volumes:"); next } v && /^    name: / { print $2 }' \
+    | sed -n "s/^${probe}_//p")"
   volumes="$(docker volume ls --format '{{.Name}}' 2>/dev/null)" || return 2
   networks="$(docker network ls --format '{{.Name}}' 2>/dev/null)" || return 2
   containers="$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null)" \
@@ -98,7 +106,11 @@ install_family_host_state() {
   for family in "$@"; do
     # Names, not compose labels: a volume recreated by hand with `docker volume
     # create` carries no label but is still the one compose mounts.
-    grep "^${family}_" <<<"$volumes" | sed "s/^/${family}: volume /"
+    if [ -n "$declared" ]; then
+      while IFS= read -r v; do grep -Fx "${family}_${v}" <<<"$volumes"; done <<<"$declared"
+    else
+      grep "^${family}_" <<<"$volumes"
+    fi | sed "s/^/${family}: volume /"
     grep -x "${family}_default" <<<"$networks" | sed "s/^/${family}: network /"
     if grep -qx "$family" <<<"$containers"; then
       echo "${family}: containers of project ${family}"

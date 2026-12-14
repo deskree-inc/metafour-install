@@ -253,6 +253,10 @@ case_() {
     'printf "tetrix-collectors_default\nmetafour-dev_default\n" >"${H}/docker-networks"
      printf "metafour-dev_postgres-data\ntetrix-collectors_cache\n" >"${H}/docker-volumes"
      printf "tetrix-collectors\nmetafour-dev\n" >"${H}/docker-containers"'
+  # Only the volumes this bundle declares count: tetrix_dev_cache belongs to a
+  # project named tetrix_dev, not to tetrix.
+  case_ metafour "another project's tetrix_dev_cache volume is not a tetrix install" \
+    'echo tetrix_dev_cache >"${H}/docker-volumes"'
   case_ metafour "an earlier install under a name of its own (tetrix2) does not collide" \
     'printf "tetrix2_postgres-data\n" >"${H}/docker-volumes"; echo tetrix2 >"${H}/docker-containers"'
 
@@ -286,6 +290,10 @@ case_() {
   unset FAKE_NO_COMPOSE
   case_ refused "a fresh bundle beside an unlabelled tetrix_postgres-data volume is refused" \
     'echo tetrix_postgres-data >"${H}/docker-volumes"'
+  case_ refused "a fresh bundle beside tetrix_extra, declared by its own override file, is refused" \
+    'printf "volumes:\n  extra:\n" >"${T}/docker-compose.override.yml"; echo tetrix_extra >"${H}/docker-volumes"'
+  case_ refused "when compose cannot list the bundle's volumes, every tetrix_ volume counts" \
+    'printf "services: [\n" >"${T}/docker-compose.override.yml"; echo tetrix_dev_cache >"${H}/docker-volumes"'
   case_ refused "a fresh bundle beside the tetrix_default network is refused" \
     'echo tetrix_default >"${H}/docker-networks"'
   case_ refused "a fresh bundle beside a container of project tetrix is refused" \
@@ -497,6 +505,8 @@ esac
 # Sourced from zsh, where a careless local name (path, status) breaks the shell.
 rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
 same "$(decide_zsh "$H" "$T")" "metafour record" "sourced from zsh: a fresh bundle on an empty host"
+echo tetrix_dev_cache >"${H}/docker-volumes"
+same "$(decide_zsh "$H" "$T")" "metafour record" "sourced from zsh: another project's tetrix_dev_cache is not a tetrix install"
 echo tetrix_postgres-data >"${H}/docker-volumes"
 same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle beside tetrix volumes is refused"
 echo "$SECRET" >"${T}/.env"

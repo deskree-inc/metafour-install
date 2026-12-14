@@ -6,9 +6,9 @@ Deskree GitHub repository.
 
 Latest published release: **1.1.44**
 ([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.44)).
-1.1.44 matches Helm chart 1.1.44. On Helm, the platform's services take their Metafour names.
-Docker Compose does not change: every image, setting and file is the one 1.1.43 shipped. No
-migration, no new settings, no permission changes. In 1.1.44:
+1.1.44 matches Helm chart 1.1.44. On Helm, the platform's services take their Metafour names. Docker
+Compose does not change: every image, setting and file is the one 1.1.43 shipped. No migration, no
+new settings, no change to what any service is allowed to do. In 1.1.44:
 
 - **Helm: services have new names.** The platform's stateless services now run as
   `metafour-<component>`, for example `metafour-gateway`, `metafour-admin-api`, `metafour-frontend`,
@@ -24,8 +24,8 @@ migration, no new settings, no permission changes. In 1.1.44:
   names they have today. Container images keep their current names.
 - **Helm: update your own tooling that names a workload.** Alerts and dashboards keyed on a
   Deployment or pod name, `kubectl` commands in runbooks, and any autoscaler or admission-policy
-  exception you added for one Deployment must use the new name after this update
-  (`<release>` is your Helm release, usually `tetrix`):
+  exception you added for one Deployment must use the new name after this update (`<release>` is
+  your Helm release, usually `tetrix`):
 
   | Old name | New name |
   |---|---|
@@ -42,25 +42,28 @@ migration, no new settings, no permission changes. In 1.1.44:
   | `<release>-tetrixaidb-audit-logs-retention` (CronJob) | `metafour-audit-logs-retention` |
   | `<release>-tetrixaidb-keycloak-dcr-scope-repair` (CronJob) | `metafour-keycloak-dcr-scope-repair` |
 
-  The six setup Jobs that run during an install or update move the same way:
-  `audit-logs-migrate`, `collectors-migrate`, `keycloak-owner-org-sync`, `keycloak-provision`,
-  `licensing-migrate` and `vault-init` now run as `metafour-<name>`. The daemon, the databases, the
-  updater, the licensing service and the other collectors components keep their names.
-- **Helm: requires 1.1.42 first.** 1.1.44 installs only on a system already on 1.1.42 or later. On
-  an older version the updater offers 1.1.42 first, then this release. A direct `helm upgrade` from
-  an older version is refused with a message that names 1.1.42, and nothing is changed. Preview an
-  upgrade with `helm upgrade --dry-run=server`: a client-side preview (`helm template`, a plain
-  `--dry-run` or helm-diff) can't see that your install is ready and is refused the same way.
+  The six setup Jobs that run during an install or update move the same way: `audit-logs-migrate`,
+  `collectors-migrate`, `keycloak-owner-org-sync`, `keycloak-provision`, `licensing-migrate` and
+  `vault-init` now run as `metafour-<name>`. The daemon, the databases, the updater, the licensing
+  service and the other collectors components keep their names. With `collectors.runJobs` on, the
+  run-job launcher and its ConfigMap move too. Because the new names do not include the Helm release
+  name, run one release per namespace. An install that sets `fullnameOverride` keeps its own names.
+- **Helm: requires 1.1.42 first.** Updating to 1.1.44 works only from 1.1.42 or later; new installs
+  are not affected. On an older version the updater offers 1.1.42 first, then this release. A direct
+  `helm upgrade` from an older version is refused with a message that asks for the bridge release
+  (1.1.42) first, and nothing is changed. Preview an upgrade with `helm upgrade --dry-run=server`: a
+  client-side preview (`helm template --is-upgrade`, a plain `--dry-run` or helm-diff) can't read
+  the marker that the 1.1.42 update left in the cluster, and is refused the same way.
 - **Helm: brief overlap.** Each renamed service starts under its new name before the old copy is
   removed, so for a moment both run together. The services that must never run twice are not
   renamed. No manual step is needed: take the update from the Platform page as usual.
 - **Rollback to 1.1.43:** supported. The services return to their old names.
 - **Docker Compose:** nothing changes from 1.1.43.
 
-1.1.43 (published) matches Helm chart 1.1.43. Tetrix is now Metafour: the product shows the new name, and
-nothing changes in how you use it or how anything connects to it. It updates every first-party service
-image in Docker Compose and Helm. No
-migration, no new settings, no permission changes. No manual steps are needed. In 1.1.43:
+1.1.43 (published) matches Helm chart 1.1.43. Tetrix is now Metafour: the product shows the new
+name, and nothing changes in how you use it or how anything connects to it. It updates every
+first-party service image in Docker Compose and Helm. No migration, no new settings, no permission
+changes. No manual steps are needed. In 1.1.43:
 
 - **Metafour in the app, sign-in page and emails.** The web app, the sign-in page, in-app help,
   the emails the platform sends and its API descriptions say Metafour. Downloads such as the audit

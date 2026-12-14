@@ -383,6 +383,20 @@ same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" other \
 echo tetrix_postgres-data >"${H}/docker-volumes"; rm "${T}/.env"
 same "$(COMPOSE_PROJECT_NAME=metafour2 decide "$H" "$T")" metafour2 \
   "an explicit COMPOSE_PROJECT_NAME lifts the refusal beside another install"
+# An environment name over a .env name on a fresh bundle: .env's name is the one
+# in force once the environment no longer sets it, so the host is checked for both.
+printf 'COMPOSE_PROJECT_NAME=tetrix\n' >"${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" refused \
+  "a fresh bundle whose .env names tetrix beside tetrix volumes is refused under another exported name"
+err="$(COMPOSE_PROJECT_NAME=other with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *"environment names"*"project 'other' and .env names 'tetrix'"*"tetrix: volume tetrix_postgres-data"*)
+    ok "the refusal names both the exported and the .env project" ;;
+  *) bad "the refusal does not name both projects (got: ${err})" ;;
+esac
+printf 'COMPOSE_PROJECT_NAME=acme\n' >"${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" other \
+  "a fresh bundle under an exported name whose .env names a project the host does not hold"
 
 # Rule 1 on a bundle setup.sh never ran in: the name in force is checked against
 # the host, for THAT project only. Each case runs with the name in .env and in
@@ -475,6 +489,12 @@ echo metafour2_postgres-data >"${H}/docker-volumes"; echo COMPOSE_PROJECT_NAME=m
 same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle naming a project the host holds is refused"
 echo tetrix_postgres-data >"${H}/docker-volumes"
 same "$(decide_zsh "$H" "$T")" "metafour2 keep" "sourced from zsh: a fresh bundle naming a project the host does not hold"
+rm "${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=metafour2 decide_zsh "$H" "$T")" "metafour2 record" \
+  "sourced from zsh: an exported name the host does not hold is recorded"
+same "$(COMPOSE_PROJECT_NAME=MyProj decide_zsh "$H" "$T")" refused "sourced from zsh: an invalid exported name is refused"
+same "$(COMPOSE_PROJECT_NAME=tetrix decide_zsh "$H" "$T")" refused \
+  "sourced from zsh: an exported name the host holds is refused"
 
 printf '\n── B. setup.sh, then real compose ──\n'
 # B1: a fresh tree on an empty host.

@@ -22,7 +22,9 @@
 #      environment to a bundle setup.sh never ran in is recorded, so a command
 #      run later without it cannot fall back to `tetrix`. A bundle setup.sh never
 #      ran in (no evidence of rule 2) takes the name only when Docker answers and
-#      the host holds none of THAT project's volumes, network or containers.
+#      the host holds none of THAT project's volumes, network or containers, nor
+#      of the project .env names when the environment names another: .env's
+#      name is the one in force once the environment no longer sets it.
 #      Otherwise it is refused as in rule 4: a fresh directory that names an
 #      installed project would put new passwords on its database, and a later
 #      `docker compose down -v` there would delete it.
@@ -120,16 +122,17 @@ ERROR: Docker is not answering, and setup.sh has not run in this directory befor
 EOF
 }
 
-# install_family_refuse BUNDLE STATE [NAME ORIGIN]: the refusal of a fresh bundle
-# beside an install's STATE. NAME and ORIGIN (.env or "the environment") are
-# given when the bundle names that install's project itself.
+# install_family_refuse BUNDLE STATE [NAME ORIGIN [ALSO]]: the refusal of a fresh
+# bundle beside an install's STATE. NAME and ORIGIN (.env or "the environment")
+# are given when the bundle names a project itself, and ALSO when .env names
+# another one than the environment.
 install_family_refuse() {
-  local name="${3:-}" origin="${4:-}" found n suggest=metafour2 how
+  local name="${3:-}" origin="${4:-}" also="${5:-}" found n suggest=metafour2 how
   # A free name for a second install: not the one refused, and none the host holds.
   found="$(install_family_host_state "$1" metafour2 metafour3 metafour4 metafour5 \
     metafour6 metafour7 metafour8 metafour9 2>/dev/null)" || found=""
   for n in 2 3 4 5 6 7 8 9; do
-    [ "metafour${n}" != "$name" ] || continue
+    [ "metafour${n}" != "$name" ] && [ "metafour${n}" != "$also" ] || continue
     ! grep -q "^metafour${n}: " <<<"$found" || continue
     suggest="metafour${n}"
     break
@@ -142,7 +145,11 @@ install_family_refuse() {
         [ -f .env ] || cp .env.example .env
         printf '\\nCOMPOSE_PROJECT_NAME=${suggest}\\n' >> .env"
   fi
-  if [ -n "$name" ]; then
+  if [ -n "$also" ]; then
+    echo "REFUSING TO SET UP: setup.sh has not run in this directory before. The environment names" >&2
+    echo "the Compose project '${name}' and .env names '${also}', the one in force once the" >&2
+    echo "environment no longer sets it. This host already holds state of one of them:" >&2
+  elif [ -n "$name" ]; then
     echo "REFUSING TO SET UP: setup.sh has not run in this directory before, but ${origin} names" >&2
     echo "the Compose project '${name}', and this host already holds that project's state:" >&2
   else
@@ -169,7 +176,7 @@ EOF
 }
 
 install_family_project() {
-  local bundle="${1:-.}" dotenv named name origin generated=no state rc=0
+  local bundle="${1:-.}" dotenv named name origin also generated=no state rc=0
   if ! docker compose version >/dev/null 2>&1; then
     cat >&2 <<'EOF'
 ERROR: 'docker compose' is not available, and it alone can say which Compose project this
@@ -216,13 +223,15 @@ EOF
     fi
     # A bundle setup.sh has run in is that project's install, re-running.
     if [ "$generated" = no ]; then
-      state="$(install_family_host_state "$bundle" "$name")" || rc=$?
+      also=""
+      [ -z "$named" ] || [ "$named" = "$name" ] || also="$named"
+      state="$(install_family_host_state "$bundle" "$name" ${also:+"$also"})" || rc=$?
       if [ "$rc" != 0 ]; then
         install_family_docker_down
         return 3
       fi
       if [ -n "$state" ]; then
-        install_family_refuse "$bundle" "$state" "$name" "$origin"
+        install_family_refuse "$bundle" "$state" "$name" "$origin" "$also"
         return 3
       fi
     fi

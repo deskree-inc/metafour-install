@@ -590,7 +590,10 @@ Put your Deskree license token in `.env` as `LICENSE_TOKEN=…` **before** setup
   when the host already holds another install's volumes, network or containers: of `tetrix` or
   `metafour` when this directory names no project, or of the project it names in `.env` or the
   environment. The refusal lists them and the ways forward. A directory `setup.sh` has already
-  run in goes ahead with its own name, even while Docker is down
+  run in, meaning one whose `.env` holds the `POSTGRES_PASSWORD` it generated, goes ahead with
+  its own name, even while Docker is down. `runtime/` or `certs/` alone do not count
+- Refuse, in any directory, when `COMPOSE_PROJECT_NAME` in the environment and in `.env` name
+  different projects
 - **Prompt only for `OPENAI_API_KEY`** (or `export OPENAI_API_KEY=sk-...` first)
 - Auto-generate unset passwords / Keycloak secrets into `.env`
 - Generate TLS certs and Traefik routes
@@ -747,7 +750,9 @@ mirroring a chart change, refresh the lock with
 | `pull access denied` / `unauthorized` for `deskree/*` | Credential expired (≤ 1 h). `./scripts/registry-login.sh`, then retry. Install `./scripts/install-credential-timer.sh` on long-lived hosts. |
 | No licence, or air-gapped host | Set `TETRIX_IMAGE_ORIGIN=` and `TETRIX_BROKER_ENABLED=false` in `.env` |
 | Blank UI / crypto errors | Re-run `./scripts/setup.sh` (fixes `/etc/hosts` + certs) |
-| `REFUSING TO SET UP: setup.sh has not run in this directory before` | This directory is new, and the host holds another install's volumes, network, containers or `/opt/<project>` directory, which the message lists. A project name set in `.env` or the environment is refused too when the host holds that project's state. To upgrade that install, run `setup.sh` in its own directory. To move it here, copy its `.env` and `runtime/` (`runtime/vault.env` holds the only copy of the Vault unseal key). For a separate install, set a `COMPOSE_PROJECT_NAME` in `.env` that no install on the host uses (the message suggests one). Never `docker compose down -v` here to get past it: that deletes the other install's data. |
+| `REFUSING TO SET UP: setup.sh has not run in this directory before` | This directory is new, and the host holds another install's volumes, network, containers, or an `/opt/tetrix` or `/opt/metafour` directory other than this one, which the message lists. A project name set in `.env` or the environment is refused too when the host holds that project's state. To upgrade that install, run `setup.sh` in its own directory. To move it here, copy its `.env` and `runtime/` (`runtime/vault.env` holds the only copy of the Vault unseal key). For a separate install, set a `COMPOSE_PROJECT_NAME` in `.env` that no install on the host uses (the message suggests one). Never `docker compose down -v` here to get past it: that deletes the other install's data. |
+| `REFUSING TO SET UP: COMPOSE_PROJECT_NAME is '<a>' in your environment and '<b>' in .env` | `setup.sh` would run under one project and a later `docker compose` without the variable under the other, each with its own volumes. Run `unset COMPOSE_PROJECT_NAME` to use the one in `.env`, or set `COMPOSE_PROJECT_NAME` in `.env` to the project this directory runs, then re-run `./scripts/setup.sh`. |
+| `ERROR: COMPOSE_PROJECT_NAME in the environment is not a valid Compose project name` | The exported name must use lowercase letters, digits, `-` or `_`, and start with a letter or digit. Fix it or `unset COMPOSE_PROJECT_NAME`, then re-run `./scripts/setup.sh`. |
 | `ERROR: Docker is not answering, and setup.sh has not run in this directory before` | Start Docker, then re-run `./scripts/setup.sh`. A first setup needs Docker to check the host for another install. |
 | `ERROR: docker compose cannot read <directory>/.env` | Compose cannot parse `.env`. The message gives the line number, but not compose's own text, which can quote a secret. Run `docker compose config` in this directory to see it, fix that line, then re-run `./scripts/setup.sh`. If the message says the project name is not valid, `COMPOSE_PROJECT_NAME` must use lowercase letters, digits, `-` or `_`, and start with a letter or digit. |
 | `Install FAILED: 'docker compose up -d' exited … before it started anything` | Usually an image pull. `EOF`, timeout or reset: re-run `./scripts/setup.sh`. `unauthorized`: `./scripts/registry-login.sh`, then re-run. |

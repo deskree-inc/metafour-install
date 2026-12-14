@@ -1,0 +1,551 @@
+#!/usr/bin/env bash
+# assert-install-family.sh — a new Compose install is born `metafour`, an installed
+# one keeps `tetrix`, and a second directory never drives an installed stack's
+# volumes.
+#
+# The Compose project name is data-bearing: volumes, containers and the network
+# carry it, so a stack that changes it starts on empty volumes, and two
+# directories that share it drive the same volumes. This drives the real scripts,
+# not a model of them:
+#
+#   A. scripts/install-family.sh, the one decision, through each of its four
+#      rules: a name in force (every spelling compose accepts, checked against
+#      compose), setup.sh's own state in the bundle, a clean host, and the
+#      refusals. Run with bash, and sourced from zsh;
+#   B. setup.sh --no-start on fresh, installed, pre-seeded and named trees, and on
+#      trees unpacked by install-release.sh, then the REAL `docker compose config`
+#      of each: project, network and volume names, and the updater's own
+#      COMPOSE_PROJECT_NAME (what the in-app upgrade's apply runs under). An
+#      installed tree that receives the new bundle with no setup.sh run (the
+#      in-app upgrade) is read the same way. Every refusal writes nothing;
+#   C. setup.sh's start path, object-store-preflight.sh included, on a `metafour`
+#      and a `tetrix` tree: every compose call runs under the recorded project.
+#
+# A stub `docker` stands in for the engine. It answers `compose config` and
+# `compose version` with the real CLI, tags every other compose call with the
+# project real compose resolves in that directory, and answers volume, network
+# and container listings from a fixture host. Trees are built from git-tracked
+# files only. Needs git, the docker CLI with the compose plugin (no daemon),
+# python3, openssl, envsubst and zsh.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+PASS=0
+FAIL=0
+ok()  { printf 'OK: %s\n' "$1"; PASS=$((PASS + 1)); }
+bad() { printf 'FAIL: %s\n' "$1" >&2; FAIL=$((FAIL + 1)); }
+# same GOT WANT WHAT: one assertion that GOT equals WANT.
+same() { if [ "$1" = "$2" ]; then ok "$3"; else bad "$3 (got '$1', want '$2')"; fi; }
+
+REAL_DOCKER="$(command -v docker || true)"
+if [ -z "$REAL_DOCKER" ] || ! "$REAL_DOCKER" compose version >/dev/null 2>&1; then
+  echo "FAIL: the docker CLI with the compose plugin is required (no daemon needed)" >&2
+  exit 2
+fi
+for tool in git python3 openssl envsubst zsh; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "FAIL: ${tool} is required" >&2; exit 2; }
+done
+unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES TETRIX_DEPLOYMENT_MODE
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/install-family.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "${WORK}/bin"
+
+# ── Stubs ─────────────────────────────────────────────────────────────────────
+cat >"${WORK}/bin/docker" <<STUB
+#!/usr/bin/env bash
+REAL_DOCKER="${REAL_DOCKER}"
+STUB
+cat >>"${WORK}/bin/docker" <<'STUB'
+log() { [ -n "${DOCKER_ARGV_LOG:-}" ] && printf '%s\n' "$*" >>"$DOCKER_ARGV_LOG"; return 0; }
+case "${1:-} ${2:-}" in
+  "volume ls"|"network ls"|"ps -a"|"info ")
+    [ "${FAKE_DOCKER_DOWN:-0}" = 1 ] && exit 1
+    case "$1" in
+      volume) f=volumes ;; network) f=networks ;; ps) f=containers ;; *) exit 0 ;;
+    esac
+    cat "${FAKE_HOST}/docker-${f}" 2>/dev/null
+    exit 0 ;;
+esac
+if [ "${1:-}" = compose ]; then
+  # An engine-only host: the compose plugin is not installed.
+  [ "${FAKE_NO_COMPOSE:-0}" = 1 ] && { echo "docker: 'compose' is not a docker command." >&2; exit 1; }
+  [ "${2:-}" = version ] && exec "$REAL_DOCKER" "$@"
+  for arg in "$@"; do
+    if [ "$arg" = config ]; then
+      # A compose that answers without a project name (FAKE_COMPOSE_NO_NAME=1).
+      [ "${FAKE_COMPOSE_NO_NAME:-0}" = 1 ] && { echo 'services: {}'; exit 0; }
+      exec "$REAL_DOCKER" "$@"
+    fi
+  done
+  # The project this call runs under: real compose resolves it with the call's
+  # own global flags (-p, -f, --env-file, --project-directory ...), so a flag a
+  # script hardcodes shows up here.
+  globals=()
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -f|--file|-p|--project-name|--project-directory|--env-file|--profile|--ansi|--progress|--parallel)
+        globals+=("$1" "$2"); shift 2 ;;
+      -*) globals+=("$1"); shift ;;
+      *) break ;;
+    esac
+  done
+  project="$("$REAL_DOCKER" compose "${globals[@]}" config --no-interpolate --format json 2>/dev/null \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
+  log "compose[${project:-unresolved}] ${globals[*]} $*"
+  exit 0
+fi
+log "$*"
+exit 0
+STUB
+
+# setup.sh fetches the ops verify keyset; answer with a keyset that has `k1`.
+cat >"${WORK}/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac
+done
+[ -n "$out" ] && printf '{"keys":{"k1":"-----BEGIN PUBLIC KEY-----\\nAA==\\n-----END PUBLIC KEY-----\\n"}}' >"$out"
+exit 0
+STUB
+# setup.sh adds the host name to /etc/hosts through sudo; swallow it.
+printf '#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n' >"${WORK}/bin/sudo"
+chmod +x "${WORK}/bin/docker" "${WORK}/bin/curl" "${WORK}/bin/sudo"
+
+# A bundle tree as a release ships it: the git-tracked files, as they are in the
+# working tree, and nothing a local install left behind (.env, runtime/, certs/,
+# a docker-compose.override.yml).
+new_tree() {
+  mkdir -p "$1"
+  (cd "$ROOT" && git ls-files -z | tar -cf - --null -T -) | (cd "$1" && tar -xf -)
+}
+
+# An empty fixture host: no volumes, networks, containers or host paths.
+new_host() { mkdir -p "$1"; : >"${1}/docker-volumes"; : >"${1}/docker-networks"; : >"${1}/docker-containers"; }
+
+with_host() {
+  local host="$1"; shift
+  FAKE_HOST="$host" INSTALL_FAMILY_HOST_ROOT="${host}/root" PATH="${WORK}/bin:${PATH}" "$@"
+}
+
+# decide HOST TREE: the resolver's answer for TREE on HOST, or `refused` when it
+# refuses (exit 3, nothing on stdout). Extra environment goes before the call.
+decide() {
+  local out rc=0
+  out="$(with_host "$1" bash "${2}/scripts/install-family.sh" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    0) printf '%s\n' "$out" ;;
+    3) if [ -z "$out" ]; then echo refused; else echo "refused-but-printed:${out}"; fi ;;
+    *) echo "exit-${rc}" ;;
+  esac
+}
+
+# The same decision, the resolver sourced into zsh: "<name> <keep|record>",
+# or `refused`.
+decide_zsh() {
+  local out rc=0
+  # shellcheck disable=SC2016  # expanded by zsh
+  out="$(with_host "$1" zsh -fc '. "$1/scripts/install-family.sh"; install_family_project "$1"' \
+    zsh "$2" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    0) printf '%s\n' "$out" ;;
+    3) echo refused ;;
+    *) echo "exit-${rc}" ;;
+  esac
+}
+
+# The project name real compose gives TREE, with nothing from the caller's
+# environment. --no-interpolate: a .env without the example's keys cannot be
+# decoded in full, and the name does not need it.
+compose_name() {
+  (cd "$1" && env -u COMPOSE_PROJECT_NAME "$REAL_DOCKER" compose config --no-interpolate \
+     --format json 2>/dev/null) | python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])' 2>/dev/null
+}
+
+# compose_facts TREE -> name, network, volume names and the updater's project
+compose_facts() {
+  (cd "$1" && env -u COMPOSE_PROJECT_NAME "$REAL_DOCKER" compose --profile updater config \
+     --format json 2>/dev/null) | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+print("name=" + d["name"])
+print("network=" + d["networks"]["default"]["name"])
+for k in ("postgres-data", "neo4j-data", "meilisearch-data", "seaweedfs-data", "vault-data"):
+    print("volume=" + d["volumes"][k]["name"])
+print("updater=" + d["services"]["updater"]["environment"]["COMPOSE_PROJECT_NAME"])'
+}
+
+# Every name compose would give this stack carries the expected project.
+expect_compose() {
+  local tree="$1" want="$2" label="$3" facts expected
+  facts="$(compose_facts "$tree")" || { bad "${label}: docker compose config failed"; return; }
+  expected="name=${want}
+network=${want}_default
+volume=${want}_postgres-data
+volume=${want}_neo4j-data
+volume=${want}_meilisearch-data
+volume=${want}_seaweedfs-data
+volume=${want}_vault-data
+updater=${want}"
+  if [ "$facts" = "$expected" ]; then
+    ok "${label}: compose names the project, network, volumes and updater ${want}"
+  else
+    bad "${label}: compose resolved $(printf '%s' "$facts" | tr '\n' ' ') (want ${want})"
+  fi
+}
+
+# How many lines of TREE's .env assign the project name, in any spelling.
+name_lines() { grep -c 'COMPOSE_PROJECT_NAME' "${1}/.env" 2>/dev/null || true; }
+
+run_setup() {
+  local host="$1" tree="$2"
+  (cd "$tree" && OPENAI_API_KEY=sk-assert-install-family with_host "$host" \
+     bash scripts/setup.sh --no-start </dev/null >"${tree}.setup.log" 2>&1)
+}
+
+# A refused setup.sh exits non-zero, leaves no .env, runtime/ or certs/ behind
+# (or, with a .env already there, leaves it byte for byte), and refuses again.
+expect_refusal() {
+  local host="$1" tree="$2" label="$3" before="${2}.env-before" left="" run
+  rm -f "$before"; [ -f "${tree}/.env" ] && cp "${tree}/.env" "$before"
+  for run in first second; do
+    if run_setup "$host" "$tree"; then
+      bad "${label}: setup.sh ran (${run} run), want a refusal"; return
+    fi
+  done
+  if [ -f "$before" ]; then
+    cmp -s "$before" "${tree}/.env" || left=" .env-changed"
+  else
+    [ -e "${tree}/.env" ] && left=" .env"
+  fi
+  [ -e "${tree}/runtime" ] && left="${left} runtime/"
+  [ -e "${tree}/certs" ] && left="${left} certs/"
+  if [ -z "$left" ]; then
+    ok "${label}: setup.sh refuses, twice, and writes nothing"
+  else
+    bad "${label}: setup.sh refused but left:${left}"
+  fi
+}
+
+printf '\n── A. install-family.sh, the one decision ──\n'
+T="${WORK}/a/tree"; H="${WORK}/a/host"
+# shellcheck disable=SC2034  # read by the evaluated case setups below
+SECRET='POSTGRES_PASSWORD=generated-by-setup'
+
+# case_ WANT LABEL SETUP: a fresh tree on an empty host, then SETUP (evaluated:
+# its expansions are deliberately single-quoted), then the decision.
+case_() {
+  local want="$1" label="$2" setup="$3"
+  rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+  eval "$setup"
+  same "$(decide "$H" "$T")" "$want" "$label"
+}
+# shellcheck disable=SC2016
+{
+  # Rule 3: a fresh bundle on a host with nothing of either project.
+  case_ metafour "an empty host and no .env: metafour" ':'
+  case_ metafour "a .env copied from .env.example with LICENSE_TOKEN set (the licensed guide) is not an install" \
+    'cp "${T}/.env.example" "${T}/.env"; echo LICENSE_TOKEN=lic-test >>"${T}/.env"'
+  case_ metafour "a one-line .env holding LICENSE_TOKEN is not an install" \
+    'printf "LICENSE_TOKEN=lic-test" >"${T}/.env"'
+  case_ metafour "near-miss projects (tetrix-collectors, metafour-dev) are not an install" \
+    'printf "tetrix-collectors_default\nmetafour-dev_default\n" >"${H}/docker-networks"
+     printf "metafour-dev_postgres-data\ntetrix-collectors_cache\n" >"${H}/docker-volumes"
+     printf "tetrix-collectors\nmetafour-dev\n" >"${H}/docker-containers"'
+  case_ metafour "an earlier install under a name of its own (tetrix2) does not collide" \
+    'printf "tetrix2_postgres-data\n" >"${H}/docker-volumes"; echo tetrix2 >"${H}/docker-containers"'
+
+  # Rule 2: setup.sh has run in this bundle.
+  case_ tetrix "a .env with a generated POSTGRES_PASSWORD keeps tetrix" 'echo "$SECRET" >"${T}/.env"'
+  case_ tetrix "POSTGRES_PASSWORD in a spelling compose accepts (export, spaces, quotes) keeps tetrix" \
+    'echo "export POSTGRES_PASSWORD = \"x y\"" >"${T}/.env"'
+  case_ tetrix "a runtime/ dir keeps tetrix" 'mkdir "${T}/runtime"'
+  case_ tetrix "a certs/ dir keeps tetrix" 'mkdir "${T}/certs"'
+  case_ tetrix "an installed bundle keeps tetrix while Docker is down" \
+    'echo "$SECRET" >"${T}/.env"; export FAKE_DOCKER_DOWN=1'
+  unset FAKE_DOCKER_DOWN
+  case_ tetrix "an installed bundle keeps tetrix beside a metafour install" \
+    'echo "$SECRET" >"${T}/.env"; echo metafour_postgres-data >"${H}/docker-volumes"'
+  case_ tetrix "an installed bundle keeps tetrix on a host holding both projects" \
+    'echo "$SECRET" >"${T}/.env"; printf "metafour_postgres-data\ntetrix_postgres-data\n" >"${H}/docker-volumes"'
+
+  # Rule 4: a fresh bundle beside another install, or Docker not answering.
+  case_ refused "Docker not answering on a fresh bundle is refused, never guessed" 'export FAKE_DOCKER_DOWN=1'
+  unset FAKE_DOCKER_DOWN
+  case_ refused "Docker not answering with only a pre-seeded .env is refused" \
+    'cp "${T}/.env.example" "${T}/.env"; export FAKE_DOCKER_DOWN=1'
+  unset FAKE_DOCKER_DOWN
+  case_ refused "no compose plugin (an engine-only host) is refused, never read as no name" \
+    'printf "POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=acme\n" >"${T}/.env"; export FAKE_NO_COMPOSE=1'
+  unset FAKE_NO_COMPOSE
+  case_ refused "a fresh bundle beside an unlabelled tetrix_postgres-data volume is refused" \
+    'echo tetrix_postgres-data >"${H}/docker-volumes"'
+  case_ refused "a fresh bundle beside the tetrix_default network is refused" \
+    'echo tetrix_default >"${H}/docker-networks"'
+  case_ refused "a fresh bundle beside a container of project tetrix is refused" \
+    'echo tetrix >"${H}/docker-containers"'
+  case_ refused "a fresh bundle beside another /opt/tetrix is refused" 'mkdir -p "${H}/root/opt/tetrix"'
+  case_ refused "a fresh bundle beside a metafour install is refused too" \
+    'echo metafour_postgres-data >"${H}/docker-volumes"'
+  case_ refused "a fresh bundle on a host holding both projects is refused" \
+    'printf "metafour_postgres-data\ntetrix_postgres-data\n" >"${H}/docker-volumes"'
+  case_ refused "a pre-seeded .env beside a tetrix install is still a fresh bundle: refused" \
+    'cp "${T}/.env.example" "${T}/.env"; echo tetrix_postgres-data >"${H}/docker-volumes"'
+  case_ refused "a .env compose cannot read is refused" 'printf "COMPOSE_PROJECT_NAME=\"acme\n" >"${T}/.env"'
+  # A compose that prints no `name:` line is not "no name set": an installed
+  # .env naming acme must not be read as unnamed and rewritten.
+  case_ refused "compose answering without a project name is refused, never read as unnamed" \
+    'printf "POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=acme\n" >"${T}/.env"; export FAKE_COMPOSE_NO_NAME=1'
+  unset FAKE_COMPOSE_NO_NAME
+}
+
+# The refusal beside another install lists what it found and names the file
+# that holds the only copy of the Vault unseal key, which a move must carry.
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+printf 'tetrix_postgres-data\n' >"${H}/docker-volumes"; echo tetrix_default >"${H}/docker-networks"
+err="$(with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *"tetrix: volume tetrix_postgres-data"*"tetrix: network tetrix_default"*"copy its .env and runtime/"*"runtime/vault.env"*)
+    ok "the refusal lists the volume and network it found and says to move runtime/ with .env" ;;
+  *) bad "the refusal does not list the state or the runtime/ move (got: ${err})" ;;
+esac
+
+# The refusal for an unreadable .env names the line but never prints its value,
+# which may be a secret.
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+printf 'LICENSE_TOKEN="lic-secret-canary\n' >"${T}/.env"
+err="$(with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *lic-secret-canary*) bad "the unreadable-.env refusal printed the value" ;;
+  *"line "[0-9]*) ok "the unreadable-.env refusal names the line and withholds the value" ;;
+  *) bad "the unreadable-.env refusal does not name the line (got: ${err})" ;;
+esac
+# shellcheck disable=SC2016  # a literal, broken ${...} is the point
+printf 'POSTGRES_PASSWORD=Ab1${lic-secret-canary\n' >"${T}/.env"
+err="$(with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *lic-secret-canary*) bad "a broken \${...} in .env: the refusal printed the value" ;;
+  *"cannot parse .env"*) ok "a broken \${...} in .env is refused without printing the value" ;;
+  *) bad "a broken \${...} in .env was not refused as unparsable (got: ${err})" ;;
+esac
+
+# The bundle's own directory is not an earlier install: a fresh bundle unpacked
+# into /opt/tetrix (download.sh's usage) is still born metafour.
+rm -rf "$H"; new_host "$H"; O="${H}/root/opt/tetrix"; mkdir -p "${H}/root/opt"; new_tree "$O"
+same "$(decide "$H" "$O")" metafour "a fresh bundle in /opt/tetrix is new"
+mkdir "${O}/runtime"
+same "$(decide "$H" "$O")" tetrix "the same bundle with its own runtime/ keeps tetrix"
+
+# Rule 1: a name in force wins over any evidence, in every spelling compose
+# accepts, and the last assignment is the one in force. Each case is checked
+# against real compose too, so the resolver and compose cannot disagree.
+in_force() {
+  local want="$1" label="$2" body="$3" got
+  rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+  printf 'metafour_postgres-data\ntetrix_postgres-data\n' >"${H}/docker-volumes"
+  printf '%b' "$body" >"${T}/.env"
+  got="$(decide "$H" "$T")"
+  same "${got}/$(compose_name "$T")" "${want}/${want}" "${label}: the resolver and compose both say ${want}"
+}
+in_force acme "COMPOSE_PROJECT_NAME=acme" 'X=1\nCOMPOSE_PROJECT_NAME=acme\n'
+in_force acme "export COMPOSE_PROJECT_NAME=acme" 'export COMPOSE_PROJECT_NAME=acme\n'
+in_force acme "a leading blank" ' COMPOSE_PROJECT_NAME=acme\n'
+in_force acme "blanks around =" 'COMPOSE_PROJECT_NAME = acme\n'
+in_force acme "a colon" 'COMPOSE_PROJECT_NAME: acme\n'
+in_force acme "a quoted value with a comment" 'COMPOSE_PROJECT_NAME="acme" # ours\n'
+in_force acme "a duplicate key, the last one" 'COMPOSE_PROJECT_NAME=tetrix\nexport COMPOSE_PROJECT_NAME=acme\n'
+in_force metafour "the recorded metafour install" 'COMPOSE_PROJECT_NAME=metafour\n'
+in_force tetrix2 "a second install named as the old refusal advised" 'POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=tetrix2\n'
+# An empty last assignment names nothing, for compose as here: a fresh bundle on
+# an empty host is then new.
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+printf 'COMPOSE_PROJECT_NAME=acme\nCOMPOSE_PROJECT_NAME=\n' >"${T}/.env"
+same "$(decide "$H" "$T")/$(compose_name "$T")" metafour/tetrix \
+  "an empty last assignment names nothing (compose falls back to the file's tetrix; the resolver decides)"
+printf 'COMPOSE_PROJECT_NAME=acme\n' >"${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=other decide "$H" "$T")" other \
+  "COMPOSE_PROJECT_NAME in the environment beats .env, as it does for compose"
+echo tetrix_postgres-data >"${H}/docker-volumes"; rm "${T}/.env"
+same "$(COMPOSE_PROJECT_NAME=metafour2 decide "$H" "$T")" metafour2 \
+  "an explicit COMPOSE_PROJECT_NAME lifts the refusal beside another install"
+
+# Sourced from zsh, where a careless local name (path, status) breaks the shell.
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
+same "$(decide_zsh "$H" "$T")" "metafour record" "sourced from zsh: a fresh bundle on an empty host"
+echo tetrix_postgres-data >"${H}/docker-volumes"
+same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle beside tetrix volumes is refused"
+echo "$SECRET" >"${T}/.env"
+same "$(decide_zsh "$H" "$T")" "tetrix record" "sourced from zsh: an installed bundle keeps tetrix"
+
+printf '\n── B. setup.sh, then real compose ──\n'
+# B1: a fresh tree on an empty host.
+B1="${WORK}/b1/tree"; HB1="${WORK}/b1/host"; new_tree "$B1"; new_host "$HB1"
+if run_setup "$HB1" "$B1"; then
+  expect_compose "$B1" metafour "fresh host after setup.sh"
+else
+  bad "setup.sh failed on a fresh tree: $(tail -3 "${B1}.setup.log" | tr '\n' ' ')"
+fi
+
+# B2: an installed tree from before the record (its .env has no project name),
+# first given the new bundle with no setup.sh run (the in-app upgrade), then
+# setup.sh re-run (the manual upgrade).
+B2="${WORK}/b2/tree"; HB2="${WORK}/b2/host"; new_tree "$B2"; new_host "$HB2"
+cp "${B2}/.env.example" "${B2}/.env"
+printf 'POSTGRES_PASSWORD=pre-existing\n' >>"${B2}/.env"
+mkdir -p "${B2}/runtime" "${B2}/certs"
+printf 'tetrix_postgres-data\ntetrix_vault-data\n' >"${HB2}/docker-volumes"
+echo tetrix_default >"${HB2}/docker-networks"
+expect_compose "$B2" tetrix "installed tree, new bundle, no setup.sh (in-app upgrade)"
+if run_setup "$HB2" "$B2"; then
+  same "$(sed -n 's/^POSTGRES_PASSWORD=//p' "${B2}/.env" | tail -1)" pre-existing \
+    "installed tree: setup.sh kept the existing .env values"
+  expect_compose "$B2" tetrix "installed tree after setup.sh"
+else
+  bad "setup.sh failed on an installed tree: $(tail -3 "${B2}.setup.log" | tr '\n' ' ')"
+fi
+
+# B3: an installed tree that already runs under a name of its own, in each
+# spelling compose accepts. setup.sh keeps it and writes no second name.
+spelled() {
+  local label="$1" body="$2" tree host before
+  tree="${WORK}/b3-$((PASS + FAIL))/tree"; host="${tree%/tree}/host"
+  new_tree "$tree"; new_host "$host"; echo acme_postgres-data >"${host}/docker-volumes"
+  cp "${tree}/.env.example" "${tree}/.env"
+  printf 'POSTGRES_PASSWORD=pre-existing\n%b' "$body" >>"${tree}/.env"
+  before="$(name_lines "$tree")"
+  if run_setup "$host" "$tree"; then
+    same "$(compose_name "$tree")/$(name_lines "$tree")" "acme/${before}" \
+      "installed acme tree with ${label}: setup.sh keeps acme and writes no name"
+  else
+    bad "setup.sh failed on an acme tree with ${label}: $(tail -3 "${tree}.setup.log" | tr '\n' ' ')"
+  fi
+}
+spelled "export COMPOSE_PROJECT_NAME=acme" 'export COMPOSE_PROJECT_NAME=acme\n'
+spelled "a leading blank" ' COMPOSE_PROJECT_NAME=acme\n'
+spelled "blanks around =" 'COMPOSE_PROJECT_NAME = acme\n'
+spelled "a duplicate key" 'COMPOSE_PROJECT_NAME=tetrix\nCOMPOSE_PROJECT_NAME=acme\n'
+
+# B4: the guide puts LICENSE_TOKEN in .env before setup. That .env is not an
+# install: the host is new.
+pre_seeded() {
+  local label="$1" tree host
+  tree="${WORK}/b4-$((PASS + FAIL))/tree"; host="${tree%/tree}/host"
+  new_tree "$tree"; new_host "$host"
+  case "$label" in
+    *example*) cp "${tree}/.env.example" "${tree}/.env"; echo LICENSE_TOKEN=lic-test >>"${tree}/.env" ;;
+    *) printf 'LICENSE_TOKEN=lic-test' >"${tree}/.env" ;;   # no newline, as an editor may leave it
+  esac
+  if run_setup "$host" "$tree"; then
+    same "$(sed -n 's/^LICENSE_TOKEN=//p' "${tree}/.env" | tail -1)" lic-test "${label}: LICENSE_TOKEN kept intact"
+    case "$label" in
+      *example*) expect_compose "$tree" metafour "${label}, empty host, after setup.sh" ;;
+      # Without the example's keys compose cannot decode the whole file; the name
+      # is all this case is about.
+      *) same "$(compose_name "$tree")" metafour "${label}, empty host: setup.sh records metafour" ;;
+    esac
+  else
+    bad "setup.sh failed on ${label}: $(tail -3 "${tree}.setup.log" | tr '\n' ' ')"
+  fi
+}
+pre_seeded "a .env copied from .env.example plus LICENSE_TOKEN"
+pre_seeded "a one-line .env holding LICENSE_TOKEN"
+
+# B5: Docker or its compose plugin not answering on a brand-new host's first setup.
+B5="${WORK}/b5/tree"; HB5="${WORK}/b5/host"; new_tree "$B5"; new_host "$HB5"
+FAKE_DOCKER_DOWN=1 expect_refusal "$HB5" "$B5" "Docker not answering on a fresh tree"
+FAKE_NO_COMPOSE=1 expect_refusal "$HB5" "$B5" "no compose plugin on a fresh tree"
+cp "${B5}/.env.example" "${B5}/.env"; echo LICENSE_TOKEN=lic-test >>"${B5}/.env"
+FAKE_DOCKER_DOWN=1 expect_refusal "$HB5" "$B5" "Docker not answering with a pre-seeded .env"
+
+# B6: a release unpacked into a NEW directory by install-release.sh beside an
+# installed stack: refused until the operator names a project; on an empty host,
+# born metafour.
+VERSION=0.0.0-install-family
+PACK="${WORK}/pack/deploy-docker-${VERSION}"
+new_tree "$PACK"; printf '%s\n' "$VERSION" >"${PACK}/VERSION"
+TGZ="${WORK}/deploy-docker-${VERSION}.tgz"
+# COPYFILE_DISABLE: macOS tar would add ._* members, which install-release.sh refuses.
+(cd "${WORK}/pack" && COPYFILE_DISABLE=1 tar -czf "$TGZ" "deploy-docker-${VERSION}")
+SHA="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$TGZ")"
+unpack() {
+  mkdir -p "$(dirname "$1")"
+  bash "${ROOT}/scripts/install-release.sh" --version "$VERSION" --bundle "$TGZ" \
+    --sha256 "$SHA" --destination "$1" --allow-unsigned >"${1}.install.log" 2>&1 \
+    || bad "install-release.sh failed: $(tail -2 "${1}.install.log" | tr '\n' ' ')"
+}
+
+HB6="${WORK}/b6/host"; new_host "$HB6"; echo tetrix_postgres-data >"${HB6}/docker-volumes"
+B6="${WORK}/b6/tree"; unpack "$B6"
+expect_refusal "$HB6" "$B6" "new directory beside tetrix volumes"
+cp "${B6}/.env.example" "${B6}/.env"; echo COMPOSE_PROJECT_NAME=metafour2 >>"${B6}/.env"
+if run_setup "$HB6" "$B6"; then
+  expect_compose "$B6" metafour2 "the refusal's second-install option (a name in .env)"
+else
+  bad "setup.sh failed after naming a project: $(tail -3 "${B6}.setup.log" | tr '\n' ' ')"
+fi
+# A name given only in the environment is recorded for a fresh bundle, so a bare
+# `docker compose` later (expect_compose runs without it) cannot fall back to tetrix.
+B6E="${WORK}/b6e/tree"; unpack "$B6E"
+if (export COMPOSE_PROJECT_NAME=metafour3; run_setup "$HB6" "$B6E"); then
+  expect_compose "$B6E" metafour3 "a name given only in the environment, then compose without it"
+else
+  bad "setup.sh failed with COMPOSE_PROJECT_NAME set: $(tail -3 "${B6E}.setup.log" | tr '\n' ' ')"
+fi
+HB6M="${WORK}/b6m/host"; new_host "$HB6M"; echo metafour_postgres-data >"${HB6M}/docker-volumes"
+B6M="${WORK}/b6m/tree"; unpack "$B6M"
+expect_refusal "$HB6M" "$B6M" "new directory beside metafour volumes"
+HB7="${WORK}/b7/host"; new_host "$HB7"
+B7="${WORK}/b7/tree"; unpack "$B7"
+if run_setup "$HB7" "$B7"; then
+  expect_compose "$B7" metafour "new directory on an empty host"
+else
+  bad "setup.sh failed in a new directory on an empty host: $(tail -3 "${B7}.setup.log" | tr '\n' ' ')"
+fi
+
+# B8: a metafour install keeps its name when tetrix state turns up later.
+echo tetrix_postgres-data >"${HB1}/docker-volumes"
+B1_NAMES="$(name_lines "$B1")"
+if run_setup "$HB1" "$B1"; then
+  same "$(compose_name "$B1")/$(name_lines "$B1")" "metafour/${B1_NAMES}" \
+    "a recorded metafour install re-run beside tetrix state keeps metafour, recorded once"
+else
+  bad "setup.sh re-run failed: $(tail -3 "${B1}.setup.log" | tr '\n' ' ')"
+fi
+
+printf '\n── C. setup.sh start path and object-store-preflight.sh ──\n'
+# setup.sh without --no-start on each installed tree. The stub engine starts
+# nothing, so the run ends after `up -d` and the provisioning checks; every
+# compose call it and object-store-preflight.sh make is in the log.
+start_case() {
+  local tree="$1" host="$2" want="$3" other="$4" log="${1}.docker.log" n
+  : >"$log"
+  if ! (cd "$tree" && OPENAI_API_KEY=sk-assert-install-family TETRIX_IMAGE_ORIGIN='' \
+        TETRIX_DOCKER_CONFIG_DIR="${WORK}/docker-config" \
+        DOCKER_ARGV_LOG="$log" with_host "$host" bash scripts/setup.sh </dev/null \
+        >"${tree}.start.log" 2>&1); then
+    bad "${want} tree: setup.sh start path failed: $(tail -3 "${tree}.start.log" | tr '\n' ' ')"
+    return
+  fi
+  n="$(grep -c '^compose\[' "$log")"
+  if [ "${n:-0}" -gt 0 ] && ! grep '^compose\[' "$log" | grep -v "^compose\[${want}\] " >/dev/null; then
+    ok "${want} tree: all ${n} compose calls of setup.sh ran under project ${want}"
+  else
+    bad "${want} tree: setup.sh made ${n:-0} compose calls, projects: $(grep -o '^compose\[[^]]*\]' "$log" | sort -u | tr '\n' ' ')"
+  fi
+  if grep -qx "volume inspect ${want}_minio-data" "$log" && ! grep -q "${other}_" "$log"; then
+    ok "${want} tree: object-store-preflight.sh checked ${want}_minio-data and nothing of ${other}"
+  else
+    bad "${want} tree: object-store-preflight.sh volume calls: $(grep '^volume' "$log" | tr '\n' ' ')"
+  fi
+}
+start_case "$B1" "$HB1" metafour tetrix
+start_case "$B2" "$HB2" tetrix metafour
+
+if [ "$FAIL" -gt 0 ]; then
+  printf '\nFAIL: %d install-family assertion(s) failed (%d passed)\n' "$FAIL" "$PASS" >&2
+  exit 1
+fi
+printf '\nPASS: install families (%d assertions)\n' "$PASS"

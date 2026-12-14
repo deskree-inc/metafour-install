@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# install-family.sh — which Compose project name this install uses, and whether
+# setup.sh records it.
+#
+#   scripts/install-family.sh       print the name, or refuse (exit 3)
+#   . scripts/install-family.sh     then: install_family_project BUNDLE_DIR, which
+#                                   prints "<name> keep" or "<name> record"
+#
+# A Compose project name is data-bearing: every volume, container and the network
+# are named after it. A stack that changes it starts on EMPTY volumes, and two
+# directories that share it drive the same volumes, so a `docker compose down -v`
+# in one deletes the other's data. New installs are born `metafour`; an installed
+# system keeps the name it has. setup.sh records the name as COMPOSE_PROJECT_NAME
+# in .env, which beats the compose file's `name: tetrix`, so every later command
+# and the updater follow the record.
+#
+# The rule, first match wins:
+#
+#   1. A name already in force, as compose itself reads it from the environment
+#      or .env (any spelling compose accepts; its last assignment): that name,
+#      and nothing is written. One exception: a name given only in the
+#      environment to a bundle setup.sh never ran in is recorded, so a command
+#      run later without it cannot fall back to `tetrix`.
+#   2. setup.sh has run in this bundle (a non-empty POSTGRES_PASSWORD in .env, or
+#      runtime/ or certs/, the first things it writes): `tetrix`, the name every
+#      install made before the record runs under.
+#   3. Docker answers and this host holds no state of either project: `metafour`.
+#   4. Anything else is refused (exit 3), before .env is written: Docker or its
+#      compose plugin not answering, a .env compose cannot read, or another
+#      install's volumes, network, containers or /opt directory on this host.
+#      The message lists what it found and the ways forward.
+#
+# Only state a Compose host can hold counts in rule 4. The /etc, /var/lib and
+# systemd paths of a Cloud VM are set by the Cloud guest module, which does not
+# use this bundle (scripts/pack-compose-bundle.sh), and the registry-login timer
+# is named the same for every install.
+#
+# INSTALL_FAMILY_HOST_ROOT prefixes the /opt path in rule 4; only tests set it.
+
+# Compose quotes the offending value when it cannot parse a .env line (an open
+# quote, a broken ${...}), and that value may be a secret: keep only the line
+# number, never compose's own text.
+install_family_redact() {
+  local line
+  line="$(grep -oE 'line [0-9]+' | head -n 1)"
+  echo "compose cannot parse .env${line:+, ${line}}; its message is not shown because it can quote"
+  echo "a secret. Run 'docker compose config' in this directory to see it."
+}
+
+# What compose reads from BUNDLE's .env alone, asked of compose so that every
+# spelling it accepts counts: the project name the file sets (empty when it sets
+# none) and whether POSTGRES_PASSWORD is non-empty. Prints `name=` and
+# `generated=` lines, or a reason with exit 1.
+install_family_dotenv() {
+  local sentinel=install-family-unnamed out
+  # shellcheck disable=SC2016  # ${POSTGRES_PASSWORD:+yes} is for compose to expand
+  out="$(printf '%s\n' "name: ${sentinel}" 'services:' '  probe:' '    image: scratch' \
+      '    environment:' '      GENERATED: ${POSTGRES_PASSWORD:+yes}' \
+    | env -u COMPOSE_PROJECT_NAME -u POSTGRES_PASSWORD \
+      docker compose -f - --project-directory "$1" config 2>&1)" \
+    || { install_family_redact <<<"$out"; return 1; }
+  # No `name:` line at all is an answer this reader does not understand, not
+  # "no name set": failing open here would overwrite a name the file does set.
+  if ! grep -q '^name: ' <<<"$out"; then
+    echo "docker compose config printed no project name; expected Compose v2.24 or later"
+    return 1
+  fi
+  printf 'name=%s\n' "$(sed -n 's/^name: //p' <<<"$out" | grep -vx "$sentinel")"
+  printf 'generated=%s\n' "$(sed -n 's/^ *GENERATED: //p' <<<"$out" | tr -d '"')"
+}
+
+# One line per piece of state an install of either project left on this host,
+# "<project>: <what>". Exit 2 when docker cannot be asked.
+install_family_host_state() {
+  local root="${INSTALL_FAMILY_HOST_ROOT:-}" here family opt volumes networks containers
+  here="$(cd "$1" && pwd -P)"
+  volumes="$(docker volume ls --format '{{.Name}}' 2>/dev/null)" || return 2
+  networks="$(docker network ls --format '{{.Name}}' 2>/dev/null)" || return 2
+  containers="$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null)" \
+    || return 2
+  for family in tetrix metafour; do
+    # Names, not compose labels: a volume recreated by hand with `docker volume
+    # create` carries no label but is still the one compose mounts.
+    grep "^${family}_" <<<"$volumes" | sed "s/^/${family}: volume /"
+    grep -x "${family}_default" <<<"$networks" | sed "s/^/${family}: network /"
+    if grep -qx "$family" <<<"$containers"; then
+      echo "${family}: containers of project ${family}"
+    fi
+    # download.sh's usage installs into /opt/tetrix, so on a Compose host that
+    # directory is the likeliest home of an earlier install. A bundle unpacked
+    # there is not, by itself, an earlier install.
+    if [ -d "${root}/opt/${family}" ]; then
+      opt="$(cd "${root}/opt/${family}" && pwd -P)"
+      case "${here}/" in "${opt}/"*) ;; *) echo "${family}: /opt/${family}" ;; esac
+    fi
+  done
+  return 0
+}
+
+install_family_project() {
+  local bundle="${1:-.}" dotenv named generated=no state rc=0
+  if ! docker compose version >/dev/null 2>&1; then
+    cat >&2 <<'EOF'
+ERROR: 'docker compose' is not available, and it alone can say which Compose project this
+  directory uses. Install Docker with the Compose v2 plugin, v2.24 or later (on Ubuntu, the
+  docker-compose-v2 package), then re-run ./scripts/setup.sh. Nothing was written.
+EOF
+    return 3
+  fi
+  if ! dotenv="$(install_family_dotenv "$bundle")"; then
+    echo "ERROR: docker compose cannot read ${bundle}/.env, so the Compose project it names is" >&2
+    echo "  unknown. Fix what compose reports, then re-run. Nothing was written:" >&2
+    printf '%s\n' "$dotenv" | sed 's/^/  /' >&2
+    return 3
+  fi
+  named="$(sed -n 's/^name=//p' <<<"$dotenv")"
+  if [ "$(sed -n 's/^generated=//p' <<<"$dotenv")" = yes ] \
+     || [ -d "${bundle}/runtime" ] || [ -d "${bundle}/certs" ]; then
+    generated=yes
+  fi
+
+  # Rule 1. The environment beats .env, as it does for compose.
+  if [ -n "$named" ]; then
+    echo "${COMPOSE_PROJECT_NAME:-$named} keep"
+    return 0
+  fi
+  if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then
+    if [ "$generated" = yes ]; then
+      echo "${COMPOSE_PROJECT_NAME} keep"
+    else
+      echo "${COMPOSE_PROJECT_NAME} record"
+    fi
+    return 0
+  fi
+  # Rule 2.
+  if [ "$generated" = yes ]; then
+    echo "tetrix record"
+    return 0
+  fi
+  # Rules 3 and 4.
+  state="$(install_family_host_state "$bundle")" || rc=$?
+  if [ "$rc" != 0 ]; then
+    cat >&2 <<'EOF'
+ERROR: Docker is not answering, and setup.sh has not run in this directory before, so it
+  cannot tell whether this host already runs an install that a new one would collide with.
+  Start Docker, then re-run ./scripts/setup.sh. Nothing was written.
+EOF
+    return 3
+  fi
+  if [ -n "$state" ]; then
+    cat >&2 <<EOF
+REFUSING TO SET UP: setup.sh has not run in this directory before, but this host holds
+another install's state:
+
+$(awk '{ print "  " $0 }' <<<"$state")
+
+A new install here would either start on empty volumes or share that install's data: new
+passwords on its database, and a later 'docker compose down -v' here would delete it.
+Nothing was written. Choose one:
+
+  - Upgrading or re-running that install: run ./scripts/setup.sh in its own directory.
+  - Moving that install here: copy its .env and runtime/ here (runtime/vault.env holds the
+    only copy of the Vault unseal key), re-run, and stop using the old directory.
+  - A second install beside it: name a project of your own in .env, then re-run.
+    Lowercase letters, digits, '-' or '_':
+        [ -f .env ] || cp .env.example .env
+        printf '\\nCOMPOSE_PROJECT_NAME=metafour2\\n' >> .env
+    Both installs use ports 80 and 443, so only one can run at a time.
+  - You no longer need that data: remove what is listed above yourself (docker volume rm
+    for volumes), then re-run. That deletes it for good.
+EOF
+    return 3
+  fi
+  echo "metafour record"
+}
+
+if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then
+  set -euo pipefail
+  decision="$(install_family_project "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)")"
+  printf '%s\n' "${decision% *}"
+fi

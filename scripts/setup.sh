@@ -64,6 +64,8 @@ set_env_key() {
     escaped="$(printf '%s' "$value" | sed -e 's/[&/\]/\\&/g')"
     sed -i.bak "s|^${key}=.*|${key}=${escaped}|" .env
   else
+    # A last line with no newline would swallow this one.
+    [ ! -s .env ] || [ -z "$(tail -c 1 .env)" ] || echo >> .env
     printf '%s=%s\n' "$key" "$value" >> .env
   fi
 }
@@ -326,54 +328,27 @@ esac
 export TETRIX_DEPLOYMENT_MODE="$MODE"
 
 # ── Bootstrap .env ────────────────────────────────────────────────────────────
-if [ "$MODE" = "dev" ] && [ ! -f .env ]; then
-  cp .env.example .env
-  echo "Created .env from .env.example"
-fi
-
-# ── Another install's volumes (dev only) ─────────────────────────────────────
-# docker-compose.yml names the project `tetrix`, so every bundle on one Docker host shares ONE set
-# of volumes unless COMPOSE_PROJECT_NAME says otherwise. MEASURED: a second bundle unpacked into a
-# new directory resolved to the same project as an older install's `tetrix_*` volumes. Starting it
-# would put brand-new passwords on that install's PostgreSQL (which refuses them), and a later
-# `docker compose down -v` run from the new directory would delete the OLD install's data.
-#
-# A NEW install is one whose .env has no POSTGRES_PASSWORD yet: an upgrade or a re-run carries its
-# .env, so it never trips this. Checked before any password is generated, so a refused run leaves
-# nothing behind and is refused again on a re-run until the operator decides.
-guard_foreign_volumes() {
-  [ -z "$(get_env_key POSTGRES_PASSWORD)" ] || return 0
-  docker info >/dev/null 2>&1 || return 0   # no engine: the start step reports that itself
-  # Same precedence as compose: the environment, then .env, then the file's top-level `name:`.
-  local project="${COMPOSE_PROJECT_NAME:-}"
-  [ -n "${project}" ] || project="$(get_env_key COMPOSE_PROJECT_NAME | tr -d "\"'")"
-  [ -n "${project}" ] || project="$(sed -n 's/^name:[[:space:]]*//p' docker-compose.yml | head -n1 | tr -d "\"'[:space:]")"
-  [ -n "${project}" ] || return 0
-  local vols
-  vols="$(docker volume ls -q --filter "label=com.docker.compose.project=${project}" 2>/dev/null || true)"
-  [ -n "${vols}" ] || return 0
-  cat >&2 <<EOF
-REFUSING TO START: Docker volumes for the compose project '${project}' already exist on this
-host, but this directory's .env is new. They belong to another Tetrix install (or an earlier
-one you removed without deleting its data):
-
-$(printf '%s\n' "${vols}" | sed 's/^/  /')
-
-Starting here would use that install's data with new passwords, and a later
-'docker compose down -v' from this directory would delete it. Choose one:
-
-  - A separate install next to the old one: add a project name of your own to .env, then
-    re-run ./scripts/setup.sh. Use lowercase letters, digits, '-' or '_':
-        COMPOSE_PROJECT_NAME=tetrix2
-    Both installs use ports 80 and 443, so only one can run at a time.
-  - Moving or upgrading that install into this directory: copy its .env here, then re-run.
-  - You no longer need that data: remove the volumes listed above yourself (docker volume rm),
-    then re-run. That deletes the old install's data for good.
-EOF
-  exit 1
-}
+# The Compose project name (scripts/install-family.sh) is decided BEFORE .env is
+# created, so a refusal leaves nothing behind, and recorded right after, so no
+# later step can fail between the two. A name already in force is never rewritten.
 if [ "$MODE" = "dev" ]; then
-  guard_foreign_volumes
+  # An empty one would hide the name in .env from every compose call below.
+  [ -n "${COMPOSE_PROJECT_NAME:-}" ] || unset COMPOSE_PROJECT_NAME
+  # shellcheck source-path=SCRIPTDIR source=install-family.sh
+  . "${ROOT}/scripts/install-family.sh"
+  project_decision="$(install_family_project "$ROOT")" || exit "$?"
+  if [ ! -f .env ]; then
+    cp .env.example .env
+    echo "Created .env from .env.example"
+  fi
+  project="${project_decision% *}"
+  if [ "${project_decision#* }" = record ]; then
+    set_env_key COMPOSE_PROJECT_NAME "$project"
+    rm -f .env.bak
+    echo "Compose project: ${project} (recorded in .env; its volumes are named after it)"
+  else
+    echo "Compose project: ${project} (already set; unchanged)"
+  fi
 fi
 
 if [ "$MODE" = "cloud" ]; then

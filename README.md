@@ -4,6 +4,15 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
+1.1.46 matches Helm chart 1.1.46 and changes no image: every first-party pin is the one 1.1.45
+ships. No migration, no new settings, no permission changes. In 1.1.46:
+
+- **`download.sh --dev-main`:** it no longer depends on the name of the top folder in the branch
+  archive it downloads, and it exits with an error instead of printing "Ready" when the archive has
+  no `docker-compose.yml`.
+- **Rollback to 1.1.45:** supported. Nothing in 1.1.46 touches your data, so rolling back needs no
+  data step.
+
 Latest published release: **1.1.45**
 ([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.45)).
 1.1.45 matches Helm chart 1.1.45 and moves five first-party images

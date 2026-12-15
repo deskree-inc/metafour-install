@@ -187,8 +187,6 @@ fi
 # ── --dev-main ────────────────────────────────────────────────────────────────
 # This repository's root IS the compose bundle (docker-compose.yml, scripts/,
 # postgres/, traefik/, chart-scripts/ at the top level).
-REPO_NAME="${REPO##*/}"
-ARCHIVE_DIR="${REPO_NAME}-${BRANCH//\//-}"
 mkdir -p "$DEST"
 
 echo "DEVELOPMENT DOWNLOAD: unversioned ${BRANCH} of ${REPO}, no checksum." >&2
@@ -205,7 +203,12 @@ else
   trap 'rm -f "$tmptar"' EXIT
   echo "Downloading ${REPO} (${BRANCH})..."
   curl -fsSL "https://github.com/${REPO}/archive/refs/heads/${BRANCH}.tar.gz" -o "$tmptar"
-  tar -xzf "$tmptar" --strip-components=1 -C "$DEST" "${ARCHIVE_DIR}"
+  # The archive's one top-level folder is named by GitHub; strip it unread.
+  tar -xzf "$tmptar" --strip-components=1 -C "$DEST"
+  if [ ! -f "$DEST/docker-compose.yml" ]; then
+    echo "The archive did not contain docker-compose.yml; nothing was installed." >&2
+    exit 1
+  fi
 fi
 
 chmod +x "$DEST/scripts/"*.sh "$DEST/chart-scripts/"*.sh "$DEST/postgres/initdb/"*.sh 2>/dev/null || true

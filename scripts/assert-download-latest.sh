@@ -76,7 +76,7 @@ expect meta-upper-sha      1 no "{\"version\":\"1.1.38\",\"bundle_sha256\":\"${U
 # Good metadata resolves and goes on to request exactly that version's bundle
 # (the stub then refuses it, so the run still exits non-zero).
 expect meta-good 22 yes "$good" --latest "${work}/d"
-if ! grep -qx "https://github.com/deskree-inc/tetrix-install/releases/download/v1.1.38/deploy-docker-1.1.38.tgz" "${work}/meta-good.log" \
+if ! grep -qx "https://github.com/deskree-inc/metafour-install/releases/download/v1.1.38/deploy-docker-1.1.38.tgz" "${work}/meta-good.log" \
    || ! grep -q "Latest release: 1.1.38 (bundle sha256 ${GOOD_SHA})" "${work}/meta-good.out"; then
   echo "FAIL meta-good: did not resolve to the 1.1.38 bundle URL and print it"
   fail=1

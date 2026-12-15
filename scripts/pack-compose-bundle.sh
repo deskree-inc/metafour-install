@@ -73,7 +73,7 @@ actual = hashlib.sha256(raw).hexdigest()
 assert meta["version"] == "0.0.0-self-test", meta
 assert meta["bundle"] == "deploy-docker-0.0.0-self-test.tgz", meta
 assert meta["bundle_sha256"] == actual, (meta["bundle_sha256"], actual)
-assert meta["source"] == "https://github.com/deskree-inc/tetrix-install", meta
+assert meta["source"] == "https://github.com/deskree-inc/metafour-install", meta
 print("ok")
 PY
   echo "pack-compose-bundle.sh --self-test ok"
@@ -139,7 +139,7 @@ BUNDLE_SHA256="$(sha256_file "${OUT_DIR}/${BUNDLE_NAME}")"
 python3 - "$OUT_DIR/public-release.json" <<PY
 import json, sys
 doc = {
-    "source": "https://github.com/deskree-inc/tetrix-install",
+    "source": "https://github.com/deskree-inc/metafour-install",
     "version": "${VERSION}",
     "tag": "v${VERSION}",
     "commit": "${COMMIT}",

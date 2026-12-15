@@ -45,6 +45,16 @@ jobs:
           command -v zsh >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh >/dev/null; }
           chmod +x scripts/assert-install-family.sh
           scripts/assert-install-family.sh
+      # The same stub engine, setup.sh at this head against the release before the
+      # name was recorded, over one matrix: where base refuses head refuses, an
+      # installed stack keeps its project and secrets, and compose reads the name
+      # setup.sh printed. Every difference from base is listed in the script.
+      - name: Compose project name — no weaker than the release before it
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 647deffa3f6ee72e832a77a2cfe6b14f3ca4b3f9
+          chmod +x scripts/assert-install-family-vs-base.sh
+          scripts/assert-install-family-vs-base.sh
 
       # The daemon expands daemon/config.yaml with Go's os.ExpandEnv, which
       # substitutes the EMPTY STRING for anything unset and reports nothing. A

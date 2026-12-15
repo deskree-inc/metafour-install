@@ -4,7 +4,7 @@
 # moving on (tetrix-install#51).
 #
 # Needs the CHART_REPO_READ_TOKEN secret (a token with contents:read on
-# deskree-inc/tetrix-ee-helm-chart). Without it the job warns and passes: it cannot see the chart,
+# deskree-inc/metafour-helm-chart). Without it the job warns and passes: it cannot see the chart,
 # and a red job nobody can fix from here is noise.
 name: Chart compose drift
 

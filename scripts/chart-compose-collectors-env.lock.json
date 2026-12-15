@@ -1,6 +1,6 @@
 {
   "_what": "The Helm chart's deploy/docker values for the collectors keys scripts/assert-chart-compose-collectors-env.sh gates (tetrix-install#51). Written by that script with --update-lock; do not hand-edit expected/env_example. service_map: chart service name -> this repo's service name (null = not shipped here).",
-  "chart_repo": "deskree-inc/tetrix-ee-helm-chart",
+  "chart_repo": "deskree-inc/metafour-helm-chart",
   "chart_path": "deploy/docker/docker-compose.yml",
   "chart_env_example_path": "deploy/docker/.env.example",
   "chart_ref": "v1.1.28",

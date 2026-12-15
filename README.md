@@ -5,7 +5,7 @@ and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
 Latest published release: **1.1.46**
-([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.46)).
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.46)).
 1.1.46 matches Helm chart 1.1.46 and changes no image: every first-party pin is the one 1.1.45
 ships. No migration, no new settings, no permission changes. In 1.1.46:
 
@@ -550,7 +550,7 @@ if it is missing.
 repository. The command doesn't change from release to release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/deskree-inc/tetrix-install/main/scripts/download.sh \
+curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
   | bash -s -- --latest ~/tetrix-docker
 cd ~/tetrix-docker
 ```
@@ -565,11 +565,11 @@ download, not a tampered release.
 **Pinned version (stricter):** pass the exact version and a SHA-256 you took from
 the release page or from Deskree. It is the `bundle_sha256` field of the release's
 `public-release.json` asset. This example pins 1.1.46 from the
-[v1.1.46 Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.46). To pin a
+[v1.1.46 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.46). To pin a
 later release, take both values from that release's `public-release.json`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/deskree-inc/tetrix-install/main/scripts/download.sh \
+curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
   | bash -s -- --version 1.1.46 --sha256 59caae94d2e42498e56ab1218eb20890f0cf61ce0946d5886ab1d6d3019a1037 ~/tetrix-docker
 cd ~/tetrix-docker
 ```
@@ -589,7 +589,7 @@ release, no checksum — so use it only while developing *on* this bundle, never
 for a deployment you have to support:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/deskree-inc/tetrix-install/main/scripts/download.sh \
+curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
   | bash -s -- --dev-main ~/tetrix-docker
 ```
 
@@ -714,7 +714,7 @@ docker compose --profile updater up -d updater
 ```
 
 **Manual:** download the next `deploy-docker-<version>.tgz` from this repo's
-[Releases](https://github.com/deskree-inc/tetrix-install/releases), then run these commands in
+[Releases](https://github.com/deskree-inc/metafour-install/releases), then run these commands in
 the directory the stack was installed into. A release unpacked into a second directory holds none
 of the stack's secrets. If that directory names no project, `setup.sh` refuses to set up there
 while the host holds `tetrix` or `metafour` volumes, network or containers. If it names the

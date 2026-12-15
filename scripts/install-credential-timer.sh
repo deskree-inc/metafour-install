@@ -116,7 +116,7 @@ systemd_install() {
   sudo tee "$svc" >/dev/null <<EOF
 [Unit]
 Description=Refresh the Tetrix registry pull credential (ADR-0024)
-Documentation=https://github.com/deskree-inc/tetrix-install/blob/main/README.md
+Documentation=https://github.com/deskree-inc/metafour-install/blob/main/README.md
 After=network-online.target docker.service
 Wants=network-online.target
 
@@ -132,7 +132,7 @@ EOF
   sudo tee "$tmr" >/dev/null <<EOF
 [Unit]
 Description=Refresh the Tetrix registry pull credential every 30 minutes
-Documentation=https://github.com/deskree-inc/tetrix-install/blob/main/README.md
+Documentation=https://github.com/deskree-inc/metafour-install/blob/main/README.md
 
 [Timer]
 OnBootSec=2min

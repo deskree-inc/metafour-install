@@ -15,10 +15,10 @@
 #   ./scripts/download.sh --latest /opt/tetrix
 #
 # This public repo's root IS the compose bundle. Release assets are named
-# deploy-docker-<version>.tgz on deskree-inc/tetrix-install.
+# deploy-docker-<version>.tgz on deskree-inc/metafour-install.
 set -euo pipefail
 
-REPO="${TETRIX_DOCKER_GITHUB:-deskree-inc/tetrix-install}"
+REPO="${TETRIX_DOCKER_GITHUB:-deskree-inc/metafour-install}"
 BRANCH="${TETRIX_DOCKER_BRANCH:-main}"
 
 MODE=""

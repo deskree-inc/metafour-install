@@ -27,9 +27,19 @@
 #      when Docker answers and the host holds none of THAT project's volumes,
 #      network or containers. Otherwise it is refused as in rule 4: a fresh
 #      directory that names an installed project would put new passwords on its
-#      database, and a later `docker compose down -v` there would delete it.
-#   2. setup.sh has run in this bundle: `tetrix`, the name every install made
-#      before the record runs under. The only evidence is a POSTGRES_PASSWORD
+#      database, and a later `docker compose down -v` there would delete it. When
+#      the environment and .env disagree, the refusal lists the projects of the
+#      containers compose created from this directory, and never advises either
+#      name blindly: one may be another install's.
+#   2. setup.sh has run in this bundle: the project it ran under, recorded.
+#      Before the record that was `tetrix`, the bundle's own `name:` in every
+#      release, unless an override file or a COMPOSE_FILE overlay set another
+#      `name:`. Compose is asked with no name in force, and the bundle's own
+#      name stands for `tetrix`; a bundle compose cannot read is refused. When
+#      Docker answers and the containers compose created from this directory all
+#      belong to other projects, it ran under one of those (a name exported then,
+#      not now): refused, listing them, so the record cannot move it onto another
+#      project's volumes. The only evidence that setup.sh ran is a POSTGRES_PASSWORD
 #      that setup.sh generates before it writes anything else, and both of its
 #      readers must see it non-empty: compose, which runs the stack, and setup.sh's
 #      own anchored `POSTGRES_PASSWORD=` reader, which decides whether to generate
@@ -144,6 +154,35 @@ install_family_host_state() {
   return 0
 }
 
+# The project BUNDLE ran under before setup.sh recorded one: the name compose
+# resolves from its files with no name in force, where the bundle's own
+# docker-compose.yml name stands for `tetrix`. Exit 1 when compose cannot say.
+install_family_file_name() {
+  local own all
+  own="$(cd "$1" && env -u COMPOSE_PROJECT_NAME docker compose -f docker-compose.yml config \
+    --no-interpolate 2>/dev/null | sed -n 's/^name: //p' | tr -d '"')"
+  all="$(cd "$1" && env -u COMPOSE_PROJECT_NAME docker compose config --no-interpolate 2>/dev/null \
+    | sed -n 's/^name: //p' | tr -d '"')"
+  [ -n "$own" ] && [ -n "$all" ] || return 1
+  if [ "$all" = "$own" ]; then echo tetrix; else echo "$all"; fi
+}
+
+# The projects of the containers compose created from BUNDLE, one per line.
+# Compose labels each with the directory as it was reached, so both the path
+# given and the resolved one are asked. Exit 2 when docker cannot be asked.
+install_family_dir_projects() {
+  local given resolved a b=""
+  given="$(cd "$1" && pwd)"; resolved="$(cd "$1" && pwd -P)"
+  a="$(docker ps -a --filter "label=com.docker.compose.project.working_dir=${given}" \
+    --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null)" || return 2
+  if [ "$resolved" != "$given" ]; then
+    b="$(docker ps -a --filter "label=com.docker.compose.project.working_dir=${resolved}" \
+      --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null)" || return 2
+  fi
+  printf '%s\n%s\n' "$a" "$b" | grep -v '^$' | LC_ALL=C sort -u
+  return 0
+}
+
 install_family_docker_down() {
   cat >&2 <<'EOF'
 ERROR: Docker is not answering, and setup.sh has not run in this directory before, so it
@@ -246,12 +285,26 @@ EOF
         return 3
       fi
       if [ -n "$named" ] && [ "$named" != "$name" ]; then
+        # Either name may be another install's, so neither is advised: the
+        # containers compose created from this directory say which it runs.
+        state="$(install_family_dir_projects "$bundle")" || rc=$?
+        if [ "$rc" != 0 ]; then
+          state="  Docker is not answering, so no container can say which project this directory runs."
+        elif [ -n "$state" ]; then
+          state="  Containers compose created from this directory belong to: $(awk \
+            'NR > 1 { printf ", " } { printf "%s", $0 } END { print "" }' <<<"$state")"
+        else
+          state="  No container compose created from this directory is left to say which project it
+  runs. Each project's volumes carry its name ('docker volume ls')."
+        fi
         cat >&2 <<EOF
 REFUSING TO SET UP: COMPOSE_PROJECT_NAME is '${name}' in your environment and '${named}' in
   .env. setup.sh would run under '${name}', and a later 'docker compose' without it under
-  '${named}': two projects, two sets of volumes. Nothing was written. Either unset it
-  (unset COMPOSE_PROJECT_NAME) to use '${named}', or set COMPOSE_PROJECT_NAME in .env to the
-  project this directory runs.
+  '${named}': two projects, two sets of volumes, and either may be another install's.
+  Nothing was written.
+${state}
+  Set COMPOSE_PROJECT_NAME in .env to the project this directory runs, then unset it in your
+  environment (unset COMPOSE_PROJECT_NAME) or export that same name, and re-run.
 EOF
         return 3
       fi
@@ -279,7 +332,31 @@ EOF
   fi
   # Rule 2.
   if [ "$generated" = yes ]; then
-    echo "tetrix record"
+    if ! name="$(install_family_file_name "$bundle")"; then
+      cat >&2 <<'EOF'
+ERROR: setup.sh has run in this directory, but docker compose cannot read its compose files,
+  so the project it ran under is unknown. Run 'docker compose config' here to see why, fix
+  it, then re-run ./scripts/setup.sh. Nothing was written.
+EOF
+      return 3
+    fi
+    # Best effort: with Docker down no container can say, and the name stands.
+    if state="$(install_family_dir_projects "$bundle")" && [ -n "$state" ] \
+      && ! grep -qxF -e "$name" <<<"$state"; then
+      cat >&2 <<EOF
+REFUSING TO SET UP: setup.sh has run in this directory and nothing names its Compose project,
+  so setup.sh would record '${name}'. But the containers compose created from this directory
+  belong to:
+
+$(awk '{ print "    " $0 }' <<<"$state")
+
+  Recording '${name}' would run this directory on another project's volumes. Nothing was
+  written. Set COMPOSE_PROJECT_NAME in .env to the project this directory runs, then re-run:
+      printf '\\nCOMPOSE_PROJECT_NAME=<project>\\n' >> .env
+EOF
+      return 3
+    fi
+    echo "${name} record"
     return 0
   fi
   # Rules 3 and 4.

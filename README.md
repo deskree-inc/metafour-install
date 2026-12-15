@@ -584,8 +584,12 @@ Put your Deskree license token in `.env` as `LICENSE_TOKEN=…` **before** setup
 
 - Create `.env` from `.env.example` if missing
 - Record the Compose project name in `.env` as `COMPOSE_PROJECT_NAME`: `metafour` for a new
-  install, and `tetrix` for an install set up before `setup.sh` recorded the name, so an existing
-  stack keeps its volumes. A name already in `.env` is kept. Never change it afterwards
+  install, and for an install set up before `setup.sh` recorded the name the project it ran
+  under, so an existing stack keeps its volumes: `tetrix`, or the `name:` its
+  `docker-compose.override.yml` or a `COMPOSE_FILE` overlay sets. A name already in `.env` is
+  kept. Never change it afterwards. A re-run refuses when the containers created from this
+  directory all belong to another project, such as a name once exported and no longer set; the
+  message lists them
 - On a first setup in this directory, refuse and write nothing when Docker is not running, or
   when the host already holds another install's volumes, network or containers: of `tetrix` or
   `metafour` when this directory names no project, or of the project it names in `.env` or the
@@ -704,6 +708,14 @@ docker compose up -d --remove-orphans
 
 `setup.sh` never rotates existing secrets and never overwrites a non-empty pin.
 
+An installed directory keeps the project it ran under, including a `name:` its
+`docker-compose.override.yml` or a `COMPOSE_FILE` overlay sets. One case is not caught: a stack
+first set up with `COMPOSE_PROJECT_NAME` exported, and never named in `.env`, is recorded as
+`tetrix` if `setup.sh` is re-run without that export after its containers were removed or while
+Docker is stopped. Keep exporting the name for such a stack, or set it in `.env` first. A `.env`
+that still names the legacy Logto-era `COMPOSE_FILE` overlay, whose file no longer exists, is
+refused until that `COMPOSE_FILE` line is removed.
+
 **Collectors `sha-1361407` is a one-way schema advance from anything older than `sha-fea66c8`.** The
 migrate job runs `alembic upgrade head`. `sha-1361407` adds no migration of its own; the schema stays at `0052_sandbox_refusal_counts`. `sha-fe43ac0` adds `0050_source_pack_record`, `0051_pack_leases` and `0052_sandbox_refusal_counts` (additive, no backfill). `sha-89ea7fa`, `sha-52b0d41` and `sha-41aaa36` add no migration of their own. `sha-fea66c8` adds `0049_source_packs` (one new table, no backfill). `sha-948ecb6`, `sha-975a9f6`, `sha-9058736` and `sha-2c700ce` add no migration of their own. `sha-7055373` adds `0047_finding_result_watermark` and
 `0048_findings_members_gin` (additive, no backfill). `sha-ba4a0b0` added `0046_whole_read_refusals` (two nullable columns on
@@ -757,7 +769,9 @@ mirroring a chart change, refresh the lock with
 | No licence, or air-gapped host | Set `TETRIX_IMAGE_ORIGIN=` and `TETRIX_BROKER_ENABLED=false` in `.env` |
 | Blank UI / crypto errors | Re-run `./scripts/setup.sh` (fixes `/etc/hosts` + certs) |
 | `REFUSING TO SET UP: setup.sh has not run in this directory before` | This directory is new, and the host holds another install's volumes, network, containers, or an `/opt/tetrix` or `/opt/metafour` directory other than this one, which the message lists. A project name set in `.env` or the environment is refused too when the host holds that project's state. To upgrade that install, run `setup.sh` in its own directory. To move it here, copy its `.env` and `runtime/` (`runtime/vault.env` holds the only copy of the Vault unseal key). For a separate install, set a `COMPOSE_PROJECT_NAME` in `.env` that no install on the host uses (the message suggests one). Never `docker compose down -v` here to get past it: that deletes the other install's data. |
-| `REFUSING TO SET UP: COMPOSE_PROJECT_NAME is '<a>' in your environment and '<b>' in .env` | `setup.sh` would run under one project and a later `docker compose` without the variable under the other, each with its own volumes. Run `unset COMPOSE_PROJECT_NAME` to use the one in `.env`, or set `COMPOSE_PROJECT_NAME` in `.env` to the project this directory runs, then re-run `./scripts/setup.sh`. |
+| `REFUSING TO SET UP: COMPOSE_PROJECT_NAME is '<a>' in your environment and '<b>' in .env` | `setup.sh` would run under one project and a later `docker compose` without the variable under the other, each with its own volumes, and either may be another install's. The message lists the projects of the containers created from this directory. Set `COMPOSE_PROJECT_NAME` in `.env` to the one this directory runs, then `unset COMPOSE_PROJECT_NAME` or export the same name, and re-run `./scripts/setup.sh`. |
+| `REFUSING TO SET UP: setup.sh has run in this directory and nothing names its Compose project` | Neither `.env` nor the environment names a project, but the containers created from this directory belong to the ones listed, usually a name exported at setup and no longer set. Recording the compose file's name would move this directory onto another project's volumes. Set `COMPOSE_PROJECT_NAME` in `.env` to the project this directory runs, then re-run `./scripts/setup.sh`. |
+| `ERROR: setup.sh has run in this directory, but docker compose cannot read its compose files` | The project this directory ran under comes from its compose files (an override or a `COMPOSE_FILE` overlay can set `name:`), and compose cannot read them: a file does not parse, or `COMPOSE_FILE` names a file that is gone. Run `docker compose config` here to see why, fix it, then re-run `./scripts/setup.sh`. |
 | `ERROR: COMPOSE_PROJECT_NAME in the environment is not a valid Compose project name` | The exported name must use lowercase letters, digits, `-` or `_`, and start with a letter or digit. Fix it or `unset COMPOSE_PROJECT_NAME`, then re-run `./scripts/setup.sh`. |
 | `ERROR: Docker is not answering, and setup.sh has not run in this directory before` | Start Docker, then re-run `./scripts/setup.sh`. A first setup needs Docker to check the host for another install. |
 | `ERROR: docker compose cannot read <directory>/.env` | Compose cannot parse `.env`. The message gives the line number, but not compose's own text, which can quote a secret. Run `docker compose config` in this directory to see it, fix that line, then re-run `./scripts/setup.sh`. If the message says the project name is not valid, `COMPOSE_PROJECT_NAME` must use lowercase letters, digits, `-` or `_`, and start with a letter or digit. |

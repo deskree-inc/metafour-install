@@ -19,7 +19,7 @@ changes. No migration, no new settings, no permission changes. In 1.1.45:
   only how they are published changed. The daemon image adds a `metafouraidb` name for the daemon
   binary (the container still starts `tetrixaidb`) and serves every metric under both its
   `tetrixaidb_*` and `metafouraidb_*` name, as before.
-- **Rollback to 1.1.44:** supported. The images it brings back run the same code.
+- **Rollback to 1.1.44:** supported. The daemon and remote have code changes in 1.1.45, but no migration and no new setting, so rolling back needs no data step.
 
 Latest published release: **1.1.44**
 ([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.44)).

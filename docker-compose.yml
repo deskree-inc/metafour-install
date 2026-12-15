@@ -1,5 +1,11 @@
 # Tetrix local full stack — Keycloak-native Helm twin (Wave 5 greenfield).
 # Bootstrap: ./scripts/setup.sh
+#
+# The project name of an install whose .env does not name one. setup.sh records
+# COMPOSE_PROJECT_NAME in .env on first run (`metafour` on a host with no earlier
+# install, see scripts/install-family.sh), and that beats this line. Keep `tetrix`
+# here: an in-app upgrade lands this file on installs that predate the record, and
+# any other name would start them on empty volumes.
 name: tetrix
 
 x-health-interval: &health-interval

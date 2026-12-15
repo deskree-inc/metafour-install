@@ -5,16 +5,17 @@ and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
 This tree is **1.1.45**, which is not released yet. Until its GitHub Release exists, install the
-latest published release below. 1.1.45 matches Helm chart 1.1.45 and moves eight first-party images
+latest published release below. 1.1.45 matches Helm chart 1.1.45 and moves five first-party images
 in Docker Compose and Helm to the newest build each repository has published. Nothing you see
 changes. No migration, no new settings, no permission changes. In 1.1.45:
 
-- **Images:** daemon and remote `sha-a88b3c3` (was `sha-a74f7f2`); admin-api, licensing and updater
-  `sha-d276a97` (were `sha-6dcaaea`, still one build); Keycloak `sha-0eb7bd5` (was `sha-db795cb`,
-  the same Keycloak 26.8.1 and sign-in theme); front-end `sha-d016363` (was `sha-96feadf`); gateway
-  `sha-5dc0e64` (was `sha-4f6a881`). Collectors and pack runner stay on `sha-95feaf4` and the audit
-  log service on `sha-3bc85c6`.
-- **What changes:** the admin-api, Keycloak, front-end and gateway images are the same code rebuilt;
+- **Images:** daemon and remote `sha-a88b3c3` (was `sha-a74f7f2`); Keycloak `sha-0eb7bd5` (was
+  `sha-db795cb`, the same Keycloak 26.8.1 and sign-in theme); front-end `sha-d016363` (was
+  `sha-96feadf`); gateway `sha-5dc0e64` (was `sha-4f6a881`). Admin-api, licensing and updater stay
+  on `sha-6dcaaea`, because the newer `sha-d276a97` build changes only CI and was never pushed to
+  Docker Hub. Collectors and pack runner stay on `sha-95feaf4` and the audit log service on
+  `sha-3bc85c6`.
+- **What changes:** the Keycloak, front-end and gateway images are the same code rebuilt;
   only how they are published changed. The daemon image adds a `metafouraidb` name for the daemon
   binary (the container still starts `tetrixaidb`) and serves every metric under both its
   `tetrixaidb_*` and `metafouraidb_*` name, as before.

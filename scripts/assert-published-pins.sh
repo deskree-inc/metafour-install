@@ -5,17 +5,17 @@
 # sha256:8b99820c… moved → MANIFEST_UNKNOWN) and tetrixaidb{,-remote}:sha-7dd9f22
 # (also unpublished on GHCR). sha-48d76f3 resolves again, but not to the bytes that
 # lock recorded, so it stays forbidden. Current pins match Helm 1.1.45, which moves daemon/remote,
-# the admin-api/licensing/updater trio, iam, front-end and gateway to the newest build each
-# repository has published, and keeps collectors, the pack runner and audit-logs. The pins
+# iam, front-end and gateway to the newest build each repository has published, and keeps the
+# admin-api/licensing/updater trio, collectors, the pack runner and audit-logs. The pins
 # (daemon/remote sha-a88b3c3 is tetrix-ee main a88b3c3, tetrix-ee#293 and #295, Docker Build & Push
 # run 49162658826 (GHCR index sha256:87d85b02c7f4 / sha256:cc37b5f1a917); the admin-api trio
-# sha-d276a97 is tetrix-admin-api main d276a97, #219, images run 49078455336 (GHCR index
-# sha256:080da39ff609 / sha256:0818a430b896 / sha256:b72cea284935); iam sha-0eb7bd5 is tetrix-iam
+# sha-6dcaaea is tetrix-admin-api main 6dcaaea, the merge of #220, images run 48913119491 and
+# publish-image run 48913119408 (GHCR and Docker Hub); iam sha-0eb7bd5 is tetrix-iam
 # master 0eb7bd5, #73, the same Keycloak 26.8.1 server and theme as sha-db795cb, publish-image run
 # 49078469098 (GHCR index sha256:76c1e170beaa); front-end sha-d016363 is front-end #395,
 # publish-image run 49078516628 (GHCR index sha256:2b60c1100806); gateway sha-5dc0e64 is gateway
 # main 5dc0e64, #63, Docker Build & Push run 49078482732 (GHCR index sha256:cbdf10d66af4); those
-# four ranges change only CI. Collectors sha-95feaf4 is tetrix-collectors main 95feaf41, the merge
+# three ranges change only CI. Collectors sha-95feaf4 is tetrix-collectors main 95feaf41, the merge
 # of #1776, publish-image run 49021468018 (GHCR index sha256:2370d22ff756), schema
 # 0052_sandbox_refusal_counts; the pack runner sha-95feaf4 is the same merge, publish-pack-runner-image
 # run 49021468062 (GHCR index sha256:b23f78f442d1); audit-logs sha-3bc85c6 is tetrix-audit-logs main
@@ -24,12 +24,12 @@
 # sha-3f7baca and sha-d83d976 were gateway builds cancelled before they pushed, so they stay
 # forbidden; each tag resolved on ghcr.io/deskree-inc for linux/amd64 + linux/arm64):
 #   daemon/remote      sha-a88b3c3
-#   licensing/updater  sha-d276a97  (do not republish 8b99820c)
+#   licensing/updater  sha-6dcaaea  (do not republish 8b99820c)
 #   collectors         sha-95feaf4
 #   pack-runner        sha-95feaf4
 #   frontend           sha-d016363
 #   iam                sha-0eb7bd5
-#   admin-api          sha-d276a97
+#   admin-api          sha-6dcaaea
 #   audit-logs         sha-3bc85c6
 #   gateway            sha-5dc0e64
 #
@@ -74,9 +74,12 @@ errors = []
 # publish path filter skipped them, and neither tetrix-collectors nor tetrix-pack-runner carries a
 # sha-1928ed2 tag on GHCR. Pinning git HEAD here would break every pull.
 # For 1.1.45 it is tetrix-front-end main 85080de (#397, an e2e test change), which has no image.
+# Also for 1.1.45, tetrix-admin-api main d276a97 (#219, CI only) has the trio on GHCR only, with no
+# Docker Hub copy: its publish-image workflow never ran, so an unlicensed install, which pulls from
+# Docker Hub, would get manifest unknown.
 UNPUBLISHED = ("sha-48d76f3", "sha-7dd9f22", "sha-09a15db", "sha-d35e356", "sha-423c2c9", "sha-baaaa5a", "sha-3f7baca", "sha-d83d976",
                "sha-cde9c26", "sha-5bf7494", "sha-5a6e1d8", "sha-7b88cdf", "sha-f3778e4", "sha-ebc212a", "sha-a952d6e", "sha-46199f0",
-               "sha-1928ed2", "sha-85080de")
+               "sha-1928ed2", "sha-85080de", "sha-d276a97")
 for name, text, forbidden in (
     (".env.example", uncomment(env), UNPUBLISHED),
     ("docker-compose.yml", compose, UNPUBLISHED),
@@ -93,9 +96,9 @@ required_env = (
     ("AUDIT_LOGS_IMAGE_TAG=sha-3bc85c6", "AUDIT_LOGS_IMAGE_TAG"),
     ("COLLECTORS_IMAGE_TAG=sha-95feaf4", "COLLECTORS_IMAGE_TAG"),
     ("PACK_RUNNER_IMAGE_TAG=sha-95feaf4", "PACK_RUNNER_IMAGE_TAG"),
-    ("ADMIN_API_IMAGE_TAG=sha-d276a97", "ADMIN_API_IMAGE_TAG"),
-    ("LICENSING_IMAGE_TAG=sha-d276a97", "LICENSING_IMAGE_TAG"),
-    ("UPDATER_IMAGE_TAG=sha-d276a97", "UPDATER_IMAGE_TAG"),
+    ("ADMIN_API_IMAGE_TAG=sha-6dcaaea", "ADMIN_API_IMAGE_TAG"),
+    ("LICENSING_IMAGE_TAG=sha-6dcaaea", "LICENSING_IMAGE_TAG"),
+    ("UPDATER_IMAGE_TAG=sha-6dcaaea", "UPDATER_IMAGE_TAG"),
     ("GATEWAY_IMAGE_TAG=sha-5dc0e64", "GATEWAY_IMAGE_TAG"),
 )
 for needle, label in required_env:
@@ -112,7 +115,7 @@ required_compose = (
     (":-sha-3bc85c6}", "audit-logs"),
     ("${COLLECTORS_IMAGE_TAG:-sha-95feaf4}", "collectors"),
     ("${PACK_RUNNER_IMAGE_TAG:-sha-95feaf4}", "pack-runner"),
-    (":-sha-d276a97}", "admin-api/licensing/updater"),
+    (":-sha-6dcaaea}", "admin-api/licensing/updater"),
     (":-sha-5dc0e64}", "gateway"),
 )
 for needle, label in required_compose:

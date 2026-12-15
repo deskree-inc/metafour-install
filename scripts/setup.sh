@@ -345,6 +345,12 @@ if [ "$MODE" = "dev" ]; then
   if [ "${project_decision#* }" = record ]; then
     set_env_key COMPOSE_PROJECT_NAME "$project"
     rm -f .env.bak
+    # set_env_key rewrites `COMPOSE_PROJECT_NAME=` lines only, and compose reads
+    # the last assignment in any spelling (`export COMPOSE_PROJECT_NAME=` after it).
+    if [ "$(install_family_dotenv "$ROOT" | sed -n 's/^name=//p')" != "$project" ]; then
+      [ -z "$(tail -c 1 .env)" ] || echo >> .env
+      printf 'COMPOSE_PROJECT_NAME=%s\n' "$project" >> .env
+    fi
     echo "Compose project: ${project} (recorded in .env; its volumes are named after it)"
   else
     echo "Compose project: ${project} (already set; unchanged)"

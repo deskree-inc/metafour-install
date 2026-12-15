@@ -262,8 +262,14 @@ case_() {
 
   # Rule 2: setup.sh has run in this bundle.
   case_ tetrix "a .env with a generated POSTGRES_PASSWORD keeps tetrix" 'echo "$SECRET" >"${T}/.env"'
-  case_ tetrix "POSTGRES_PASSWORD in a spelling compose accepts (export, spaces, quotes) keeps tetrix" \
-    'echo "export POSTGRES_PASSWORD = \"x y\"" >"${T}/.env"'
+  case_ tetrix "a quoted POSTGRES_PASSWORD keeps tetrix" 'echo "POSTGRES_PASSWORD=\"x y\"" >"${T}/.env"'
+  # Both readers must see the password: compose, and setup.sh's anchored
+  # `POSTGRES_PASSWORD=`, which would otherwise add one of its own.
+  for spelling in 'export POSTGRES_PASSWORD=x' ' POSTGRES_PASSWORD=x' 'POSTGRES_PASSWORD = x'; do
+    case_ refused "'${spelling}' beside tetrix state is not an install: refused" \
+      'echo "$spelling" >"${T}/.env"; echo tetrix_postgres-data >"${H}/docker-volumes"'
+    case_ metafour "'${spelling}' on a clean host is not an install: metafour" 'echo "$spelling" >"${T}/.env"'
+  done
   case_ tetrix "a generated POSTGRES_PASSWORD with runtime/ and certs/ keeps tetrix beside tetrix state" \
     'echo "$SECRET" >"${T}/.env"; mkdir "${T}/runtime" "${T}/certs"; echo tetrix_postgres-data >"${H}/docker-volumes"'
   # runtime/ and certs/ are not evidence: setup.sh writes them after the
@@ -292,6 +298,16 @@ case_() {
     'echo tetrix_postgres-data >"${H}/docker-volumes"'
   case_ refused "a fresh bundle beside tetrix_extra, declared by its own override file, is refused" \
     'printf "volumes:\n  extra:\n" >"${T}/docker-compose.override.yml"; echo tetrix_extra >"${H}/docker-volumes"'
+  # A volume an override pins by name is mounted whatever the project.
+  case_ refused "an override pinning postgres-data to tetrix_postgres-data, beside only that volume, is refused" \
+    'printf "volumes:\n  postgres-data:\n    name: tetrix_postgres-data\n" >"${T}/docker-compose.override.yml"
+     echo tetrix_postgres-data >"${H}/docker-volumes"'
+  case_ refused "the same pin is refused when .env names another project (metafour2)" \
+    'printf "volumes:\n  postgres-data:\n    name: tetrix_postgres-data\n" >"${T}/docker-compose.override.yml"
+     echo tetrix_postgres-data >"${H}/docker-volumes"; echo COMPOSE_PROJECT_NAME=metafour2 >"${T}/.env"'
+  case_ metafour "an external volume of the operator's own (no install prefix), present on the host, is a new install" \
+    'printf "volumes:\n  shared-certs:\n    external: true\n    name: site-shared-certs\n" >"${T}/docker-compose.override.yml"
+     echo site-shared-certs >"${H}/docker-volumes"'
   case_ refused "when compose cannot list the bundle's volumes, every tetrix_ volume counts" \
     'printf "services: [\n" >"${T}/docker-compose.override.yml"; echo tetrix_dev_cache >"${H}/docker-volumes"'
   case_ refused "a fresh bundle beside the tetrix_default network is refused" \
@@ -598,6 +614,33 @@ pre_seeded() {
 }
 pre_seeded "a .env copied from .env.example plus LICENSE_TOKEN"
 pre_seeded "a one-line .env holding LICENSE_TOKEN"
+
+# B4b: POSTGRES_PASSWORD in a spelling setup.sh does not read is not an earlier
+# run. Beside tetrix state setup.sh refuses and keeps .env; on a clean host the
+# install is new, and setup.sh adds a POSTGRES_PASSWORD of its own, which compose
+# then uses (the last assignment), as it did before this change.
+for spelling in 'export POSTGRES_PASSWORD=pw-own' ' POSTGRES_PASSWORD=pw-own' 'POSTGRES_PASSWORD = pw-own'; do
+  tree="${WORK}/b4b-$((PASS + FAIL))/tree"; host="${tree%/tree}/host"
+  new_tree "$tree"; new_host "$host"; echo tetrix_postgres-data >"${host}/docker-volumes"
+  printf '%s\n' "$spelling" >"${tree}/.env"
+  expect_refusal "$host" "$tree" "a new directory whose .env holds '${spelling}' beside tetrix volumes"
+  new_host "${host}.clean"
+  if run_setup "${host}.clean" "$tree"; then
+    same "$(compose_name "$tree")/$(grep -c '^POSTGRES_PASSWORD=.' "${tree}/.env")" metafour/1 \
+      "'${spelling}' on a clean host: setup.sh records metafour and adds its own POSTGRES_PASSWORD"
+  else
+    bad "setup.sh failed with '${spelling}' on a clean host: $(tail -3 "${tree}.setup.log" | tr '\n' ' ')"
+  fi
+done
+# The name setup.sh records is the one compose reads, even after a later empty
+# assignment that setup.sh's own writer does not rewrite.
+tree="${WORK}/b4c/tree"; host="${WORK}/b4c/host"; new_tree "$tree"; new_host "$host"
+cp "${tree}/.env.example" "${tree}/.env"; printf 'COMPOSE_PROJECT_NAME=acme\nexport COMPOSE_PROJECT_NAME=\n' >>"${tree}/.env"
+if run_setup "$host" "$tree"; then
+  same "$(compose_name "$tree")" metafour "an empty 'export COMPOSE_PROJECT_NAME=' last: compose reads the recorded metafour"
+else
+  bad "setup.sh failed with an empty exported name last: $(tail -3 "${tree}.setup.log" | tr '\n' ' ')"
+fi
 
 # B5: Docker or its compose plugin not answering on a brand-new host's first setup.
 B5="${WORK}/b5/tree"; HB5="${WORK}/b5/host"; new_tree "$B5"; new_host "$HB5"

@@ -29,10 +29,14 @@
 #      directory that names an installed project would put new passwords on its
 #      database, and a later `docker compose down -v` there would delete it.
 #   2. setup.sh has run in this bundle: `tetrix`, the name every install made
-#      before the record runs under. The only evidence is a non-empty
-#      POSTGRES_PASSWORD in .env, as compose reads it, which setup.sh generates
-#      before it writes anything else. runtime/ and certs/ are not evidence:
-#      setup.sh creates them later, and an operator may bring certs/ of their own.
+#      before the record runs under. The only evidence is a POSTGRES_PASSWORD
+#      that setup.sh generates before it writes anything else, and both of its
+#      readers must see it non-empty: compose, which runs the stack, and setup.sh's
+#      own anchored `POSTGRES_PASSWORD=` reader, which decides whether to generate
+#      one. A spelling only compose accepts (`export`, blanks) is not evidence:
+#      setup.sh would add a password of its own, and compose would use it.
+#      runtime/ and certs/ are not evidence: setup.sh creates them later, and an
+#      operator may bring certs/ of their own.
 #   3. Docker answers and this host holds no state of either project: `metafour`.
 #   4. Anything else is refused (exit 3), before .env is written: Docker or its
 #      compose plugin not answering, a .env compose cannot read, or another
@@ -90,15 +94,20 @@ install_family_dotenv() {
 # install_family_host_state BUNDLE PROJECT...
 install_family_host_state() {
   local root="${INSTALL_FAMILY_HOST_ROOT:-}" probe=install-family-probe here family opt \
-    declared v volumes networks containers
+    names declared pinned seen="" v volumes networks containers
   here="$(cd "$1" && pwd -P)"; shift
   # The volumes this bundle declares, as compose names them under a probe
   # project, so that another project whose name merely starts with "<project>_"
   # does not count. When compose cannot say, every "<project>_" volume counts:
   # a failure here must refuse, never accept.
-  declared="$(cd "$here" && docker compose -p "$probe" config --no-interpolate 2>/dev/null \
-    | awk '/^[^ ]/ { v = ($0 == "volumes:"); next } v && /^    name: / { print $2 }' \
-    | sed -n "s/^${probe}_//p")"
+  names="$(cd "$here" && docker compose -p "$probe" config --no-interpolate 2>/dev/null \
+    | awk '/^[^ ]/ { v = ($0 == "volumes:"); next } v && /^    name: / { print $2 }')"
+  declared="$(sed -n "s/^${probe}_//p" <<<"$names")"
+  # A volume an override pins by `name:` is mounted whatever the project. It is
+  # an install's when it carries an install's prefix: tetrix_, metafour_, or a
+  # project asked about. Any other pinned name is the operator's own, such as an
+  # `external: true` volume that must exist before the first start.
+  pinned="$(grep -v "^${probe}_" <<<"$names")"
   volumes="$(docker volume ls --format '{{.Name}}' 2>/dev/null)" || return 2
   networks="$(docker network ls --format '{{.Name}}' 2>/dev/null)" || return 2
   containers="$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null)" \
@@ -106,7 +115,7 @@ install_family_host_state() {
   for family in "$@"; do
     # Names, not compose labels: a volume recreated by hand with `docker volume
     # create` carries no label but is still the one compose mounts.
-    if [ -n "$declared" ]; then
+    if [ -n "$names" ]; then
       while IFS= read -r v; do grep -Fx "${family}_${v}" <<<"$volumes"; done <<<"$declared"
     else
       grep "^${family}_" <<<"$volumes"
@@ -124,6 +133,13 @@ install_family_host_state() {
       opt="$(cd "${root}/opt/${family}" && pwd -P)"
       case "${here}/" in "${opt}/"*) ;; *) echo "${family}: /opt/${family}" ;; esac
     fi
+  done
+  for family in tetrix metafour "$@"; do
+    case " ${seen} " in *" ${family} "*) continue ;; esac
+    seen="${seen} ${family}"
+    while IFS= read -r v; do
+      case "$v" in "${family}_"?*) grep -Fx "$v" <<<"$volumes" ;; esac
+    done <<<"$pinned" | sed "s/^/${family}: volume /"
   done
   return 0
 }
@@ -204,8 +220,10 @@ EOF
     return 3
   fi
   named="$(sed -n 's/^name=//p' <<<"$dotenv")"
-  # Rule 2's evidence.
-  if [ "$(sed -n 's/^generated=//p' <<<"$dotenv")" = yes ]; then
+  # Rule 2's evidence: compose's reader, then setup.sh's (get_env_key, verbatim).
+  if [ "$(sed -n 's/^generated=//p' <<<"$dotenv")" = yes ] \
+    && [ -n "$(grep -E '^POSTGRES_PASSWORD=' "${bundle}/.env" 2>/dev/null | cut -d= -f2- \
+      | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)" ]; then
     generated=yes
   fi
 

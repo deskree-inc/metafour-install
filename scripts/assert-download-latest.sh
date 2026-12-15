@@ -89,7 +89,7 @@ printf 'services: {}\n' > "${src}/docker-compose.yml"
 printf '#!/usr/bin/env bash\n' > "${src}/scripts/setup.sh"
 git -C "$src" init -q
 git -C "$src" add -A
-git -C "$src" -c user.name=t -c user.email=t@example.invalid commit -qm fixture
+git -C "$src" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm fixture
 # git archive writes the same layout GitHub serves, pax global header included.
 git -C "$src" archive --format=tar.gz --prefix=anything-main/ -o "${work}/main.tar.gz" HEAD
 dev="${work}/dev"
@@ -102,6 +102,25 @@ if STUB_LOG="${work}/dev-main.log" STUB_TARBALL="${work}/main.tar.gz" TETRIX_DOC
 else
   echo "FAIL dev-main-any-folder-name: bundle root not installed at the destination"
   sed 's/^/    /' "${work}/dev-main.out"
+  fail=1
+fi
+
+# An archive without the bundle must fail, not report "Ready".
+empty="${work}/empty"
+mkdir -p "${empty}/x-main"
+printf 'not a bundle\n' > "${empty}/x-main/README"
+tar -czf "${work}/empty.tar.gz" -C "$empty" x-main
+: > "${work}/dev-empty.log"
+if STUB_LOG="${work}/dev-empty.log" STUB_TARBALL="${work}/empty.tar.gz" TETRIX_DOCKER_METHOD='' \
+     PATH="${work}/bin:${PATH}" bash "$DL" --dev-main "${work}/dev-empty" >"${work}/dev-empty.out" 2>&1; then
+  echo "FAIL dev-main-no-bundle: exited 0 for an archive without docker-compose.yml"
+  sed 's/^/    /' "${work}/dev-empty.out"
+  fail=1
+elif grep -q 'did not contain docker-compose.yml' "${work}/dev-empty.out"; then
+  echo "ok   dev-main-no-bundle"
+else
+  echo "FAIL dev-main-no-bundle: failed without saying why"
+  sed 's/^/    /' "${work}/dev-empty.out"
   fail=1
 fi
 

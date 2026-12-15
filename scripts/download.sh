@@ -205,6 +205,10 @@ else
   curl -fsSL "https://github.com/${REPO}/archive/refs/heads/${BRANCH}.tar.gz" -o "$tmptar"
   # The archive's one top-level folder is named by GitHub; strip it unread.
   tar -xzf "$tmptar" --strip-components=1 -C "$DEST"
+  if [ ! -f "$DEST/docker-compose.yml" ]; then
+    echo "The archive did not contain docker-compose.yml; nothing was installed." >&2
+    exit 1
+  fi
 fi
 
 chmod +x "$DEST/scripts/"*.sh "$DEST/chart-scripts/"*.sh "$DEST/postgres/initdb/"*.sh 2>/dev/null || true

@@ -4,8 +4,9 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-This tree is **1.1.45**, which is not released yet. Until its GitHub Release exists, install the
-latest published release below. 1.1.45 matches Helm chart 1.1.45 and moves five first-party images
+Latest published release: **1.1.45**
+([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.45)).
+1.1.45 matches Helm chart 1.1.45 and moves five first-party images
 in Docker Compose and Helm to the newest build each repository has published. Nothing you see
 changes. No migration, no new settings, no permission changes. In 1.1.45:
 
@@ -21,11 +22,9 @@ changes. No migration, no new settings, no permission changes. In 1.1.45:
   `tetrixaidb_*` and `metafouraidb_*` name, as before.
 - **Rollback to 1.1.44:** supported. The daemon and remote have code changes in 1.1.45, but no migration and no new setting, so rolling back needs no data step.
 
-Latest published release: **1.1.44**
-([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.44)).
-1.1.44 matches Helm chart 1.1.44. On Helm, the platform's services take their Metafour names. Docker
-Compose does not change: every image, setting and file is the one 1.1.43 shipped. No migration, no
-new settings, no change to what any service is allowed to do. In 1.1.44:
+1.1.44 (published) matches Helm chart 1.1.44. On Helm, the platform's services take their
+Metafour names. Docker Compose does not change: every image, setting and file is the one 1.1.43
+shipped. No migration, no new settings, no change to what any service is allowed to do. In 1.1.44:
 
 - **Helm: services have new names.** The platform's stateless services now run as
   `metafour-<component>`, for example `metafour-gateway`, `metafour-admin-api`, `metafour-frontend`,
@@ -488,7 +487,7 @@ TLS (cert-manager ClusterIssuer **or** a pre-created TLS secret).
 ```bash
 helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart \
-  --version 1.1.44 \
+  --version 1.1.45 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=tetrix.yourcompany.com \
@@ -505,7 +504,7 @@ A starter values file is in [`helm/values-example.yaml`](helm/values-example.yam
 A commented customer-safe skeleton is [`helm/values-reference.yaml`](helm/values-reference.yaml).
 The curated parameter catalog (every typical key, Table 1.8-G secret keys, unlicensed
 path, external DBs, opt-in collectors) is **[`HELM.md`](HELM.md)**.
-You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.44`
+You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.45`
 for the machine-readable full catalog.
 
 **Without a license token** (Docker Hub / air-gapped / your own mirror).
@@ -514,7 +513,7 @@ secret first or pods stay in `ImagePullBackOff`:
 
 ```bash
 helm upgrade --install tetrix \
-  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.44 \
+  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.45 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=tetrix.yourcompany.com \
@@ -556,13 +555,13 @@ download, not a tampered release.
 
 **Pinned version (stricter):** pass the exact version and a SHA-256 you took from
 the release page or from Deskree. It is the `bundle_sha256` field of the release's
-`public-release.json` asset. This example pins 1.1.41 from the
-[v1.1.41 Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.41). To pin a
+`public-release.json` asset. This example pins 1.1.45 from the
+[v1.1.45 Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.45). To pin a
 later release, take both values from that release's `public-release.json`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deskree-inc/tetrix-install/main/scripts/download.sh \
-  | bash -s -- --version 1.1.41 --sha256 4e41adee9ac8b3498786792b0ae192e64531231a8a8472f2973404eb6fb01b83 ~/tetrix-docker
+  | bash -s -- --version 1.1.45 --sha256 0463190f1f8b39bfb240e52277b18051d1791fff1a3a8969f7408823f2112d55 ~/tetrix-docker
 cd ~/tetrix-docker
 ```
 

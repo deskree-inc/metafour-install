@@ -12,7 +12,9 @@
 #      rules: a name in force (every spelling compose accepts, checked against
 #      compose; a fresh bundle's name checked against that project's state on the
 #      host, from .env and from the environment), setup.sh's own state in the
-#      bundle, a clean host, and the refusals. Run with bash, and sourced from zsh;
+#      bundle and the project it ran under (an override's or a COMPOSE_FILE
+#      overlay's `name:`, this directory's containers), a clean host, and the
+#      refusals. Run with bash, and sourced from zsh;
 #   B. setup.sh --no-start on fresh, installed, pre-seeded and named trees, and on
 #      trees unpacked by install-release.sh, then the REAL `docker compose config`
 #      of each: project, network and volume names, and the updater's own
@@ -50,7 +52,9 @@ for tool in git python3 openssl envsubst zsh; do
 done
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES TETRIX_DEPLOYMENT_MODE
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/install-family.XXXXXX")"
+# Spelled as pwd spells it (no "//" from a TMPDIR ending in "/"): compose labels a
+# container with its directory that way.
+WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/install-family.XXXXXX")" && pwd)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "${WORK}/bin"
 
@@ -64,6 +68,16 @@ log() { [ -n "${DOCKER_ARGV_LOG:-}" ] && printf '%s\n' "$*" >>"$DOCKER_ARGV_LOG"
 case "${1:-} ${2:-}" in
   "volume ls"|"network ls"|"ps -a"|"info ")
     [ "${FAKE_DOCKER_DOWN:-0}" = 1 ] && exit 1
+    # Containers by the directory compose stamped on them: docker-workdirs holds
+    # "<directory><TAB><project>" lines.
+    for arg in "$@"; do
+      case "$arg" in
+        label=com.docker.compose.project.working_dir=*)
+          awk -F '\t' -v d="${arg#label=com.docker.compose.project.working_dir=}" '$1 == d { print $2 }' \
+            "${FAKE_HOST}/docker-workdirs" 2>/dev/null
+          exit 0 ;;
+      esac
+    done
     case "$1" in
       volume) f=volumes ;; network) f=networks ;; ps) f=containers ;; *) exit 0 ;;
     esac
@@ -126,7 +140,12 @@ new_tree() {
 }
 
 # An empty fixture host: no volumes, networks, containers or host paths.
-new_host() { mkdir -p "$1"; : >"${1}/docker-volumes"; : >"${1}/docker-networks"; : >"${1}/docker-containers"; }
+new_host() {
+  mkdir -p "$1"
+  : >"${1}/docker-volumes"; : >"${1}/docker-networks"; : >"${1}/docker-containers"; : >"${1}/docker-workdirs"
+}
+# ran_from HOST DIR PROJECT: HOST holds containers of PROJECT that compose created from DIR.
+ran_from() { printf '%s\t%s\n' "$2" "$3" >>"${1}/docker-workdirs"; }
 
 with_host() {
   local host="$1"; shift
@@ -284,6 +303,34 @@ case_() {
     'echo "$SECRET" >"${T}/.env"; echo metafour_postgres-data >"${H}/docker-volumes"'
   case_ tetrix "an installed bundle keeps tetrix on a host holding both projects" \
     'echo "$SECRET" >"${T}/.env"; printf "metafour_postgres-data\ntetrix_postgres-data\n" >"${H}/docker-volumes"'
+  # The project it ran under before the record: the bundle's own tetrix, unless an
+  # override file or a COMPOSE_FILE overlay set `name:`, which compose then used.
+  case_ legacy "an installed bundle whose override file sets name: legacy records legacy" \
+    'echo "$SECRET" >"${T}/.env"; printf "name: legacy\n" >"${T}/docker-compose.override.yml"'
+  case_ legacy "an installed bundle whose COMPOSE_FILE overlay sets name: legacy records legacy" \
+    'printf "%s\nCOMPOSE_FILE=docker-compose.yml:extra.yml\n" "$SECRET" >"${T}/.env"
+     printf "name: legacy\n" >"${T}/extra.yml"'
+  # Every release before the record named the bundle tetrix, whatever default a
+  # later bundle file names.
+  case_ tetrix "an installed bundle records tetrix when its own compose file names another default" \
+    'echo "$SECRET" >"${T}/.env"; sed -i.orig "s/^name: tetrix$/name: metafour/" "${T}/docker-compose.yml"'
+  case_ legacy "an override's name: legacy still wins over that other default" \
+    'echo "$SECRET" >"${T}/.env"; sed -i.orig "s/^name: tetrix$/name: metafour/" "${T}/docker-compose.yml"
+     printf "name: legacy\n" >"${T}/docker-compose.override.yml"'
+  case_ refused "an installed bundle whose compose files compose cannot read is refused, never read as tetrix" \
+    'echo "$SECRET" >"${T}/.env"; printf "services: [\n" >"${T}/docker-compose.override.yml"'
+  # The containers compose created from this directory say which project it ran
+  # under: an exported name that is no longer set, say.
+  case_ refused "an installed bundle whose containers run under tetrix2 only is refused, not recorded tetrix" \
+    'echo "$SECRET" >"${T}/.env"; ran_from "$H" "$T" tetrix2
+     printf "tetrix\ntetrix2\n" >"${H}/docker-containers"'
+  case_ tetrix "an installed bundle whose containers run under tetrix records tetrix" \
+    'echo "$SECRET" >"${T}/.env"; ran_from "$H" "$T" tetrix; ran_from "$H" "$T" tetrix2'
+  case_ tetrix "containers of another directory under tetrix2 say nothing about this one" \
+    'echo "$SECRET" >"${T}/.env"; ran_from "$H" /srv/other tetrix2'
+  case_ tetrix "with Docker down no container can say: an installed bundle records tetrix, as before" \
+    'echo "$SECRET" >"${T}/.env"; ran_from "$H" "$T" tetrix2; export FAKE_DOCKER_DOWN=1'
+  unset FAKE_DOCKER_DOWN
 
   # Rule 4: a fresh bundle beside another install, or Docker not answering.
   case_ refused "Docker not answering on a fresh bundle is refused, never guessed" 'export FAKE_DOCKER_DOWN=1'
@@ -384,6 +431,29 @@ same "$(decide "$H" "$O")" metafour "the same bundle with only its own runtime/ 
 echo "$SECRET" >"${O}/.env"
 same "$(decide "$H" "$O")" tetrix "the same bundle with its own generated POSTGRES_PASSWORD keeps tetrix"
 
+# Rule 2 beside containers of this directory under another project: refused, and
+# the message names that project and says to record it in .env. Compose stamps
+# the path the directory was reached by, so a symlinked path and the resolved one
+# both count.
+rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"; ln -sfn "${WORK}/a" "${WORK}/a-link"
+echo "$SECRET" >"${T}/.env"
+ran_from "$H" "$(cd "$T" && pwd -P)" tetrix2
+same "$(decide "$H" "${WORK}/a-link/tree")" refused \
+  "a bundle reached through a symlink, its containers stamped with the resolved path, is refused"
+: >"${H}/docker-workdirs"; ran_from "$H" "${WORK}/a-link/tree" tetrix2
+same "$(decide "$H" "${WORK}/a-link/tree")" refused \
+  "a bundle reached through a symlink, its containers stamped with that path, is refused"
+: >"${H}/docker-workdirs"; ran_from "$H" "$T" tetrix2
+err="$(with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *generated-by-setup*) bad "the rule-2 refusal printed a .env value (got: ${err})" ;;
+  *"belong to"*"tetrix2"*"Set COMPOSE_PROJECT_NAME in .env"*)
+    ok "the rule-2 refusal names the project this directory's containers run under and says to record it" ;;
+  *) bad "the rule-2 refusal does not name this directory's project (got: ${err})" ;;
+esac
+cp "${T}/.env.example" "${T}/.env"; echo "$SECRET" >>"${T}/.env"
+expect_refusal "$H" "$T" "an installed directory whose containers run under tetrix2, re-run without the name"
+
 # Rule 1: a name in force wins over any evidence, in every spelling compose
 # accepts, and the last assignment is the one in force. Each case is checked
 # against real compose too, so the resolver and compose cannot disagree.
@@ -428,12 +498,25 @@ same "$(COMPOSE_PROJECT_NAME=tetrix decide "$H" "$T")" refused \
   "an installed metafour2 bundle with tetrix exported is refused"
 same "$(COMPOSE_PROJECT_NAME=tetrix FAKE_DOCKER_DOWN=1 decide "$H" "$T")" refused \
   "an installed metafour2 bundle with tetrix exported is refused while Docker is down"
+# Neither name is advised blindly: one of them may be another install's. The
+# refusal lists the projects whose containers compose created from this
+# directory, and says to set .env to the one it runs.
+ran_from "$H" "$T" metafour2; ran_from "$H" /srv/other tetrix
 err="$(COMPOSE_PROJECT_NAME=tetrix with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
 case "$err" in
   *pw-secret-canary*) bad "the env/.env refusal printed a .env value (got: ${err})" ;;
-  *"is 'tetrix' in your environment and 'metafour2' in"*"unset COMPOSE_PROJECT_NAME"*"in .env"*)
-    ok "the env/.env refusal names both projects, says to unset one or edit .env, and prints no other value" ;;
-  *) bad "the env/.env refusal does not name both projects and the ways out (got: ${err})" ;;
+  *"to use '"*) bad "the env/.env refusal advises one of the names blindly (got: ${err})" ;;
+  *"is 'tetrix' in your environment and 'metafour2' in"*"from this directory belong to: metafour2"*"Set COMPOSE_PROJECT_NAME in .env"*)
+    ok "the env/.env refusal names both projects, lists this directory's own, and says to set it in .env" ;;
+  *) bad "the env/.env refusal does not list this directory's project and the way out (got: ${err})" ;;
+esac
+: >"${H}/docker-workdirs"
+err="$(COMPOSE_PROJECT_NAME=tetrix with_host "$H" bash "${T}/scripts/install-family.sh" 2>&1 >/dev/null)"
+case "$err" in
+  *"to use '"*) bad "the env/.env refusal with no container advises a name blindly (got: ${err})" ;;
+  *"No container"*"Set COMPOSE_PROJECT_NAME in .env"*)
+    ok "the env/.env refusal with no container of this directory says so and how to find the project" ;;
+  *) bad "the env/.env refusal with no container does not say so (got: ${err})" ;;
 esac
 
 # Rule 1 on a bundle setup.sh never ran in: the name in force is checked against
@@ -464,6 +547,11 @@ named() {
       named "$via" "$p" refused "a fresh bundle naming ${p} beside only containers of project ${p} is refused" \
         'echo "$p" >"${H}/docker-containers"'
     done
+    # A pin with the named project's own prefix, not tetrix_ or metafour_.
+    named "$via" acme refused \
+      "a fresh bundle naming acme whose override pins acme_postgres-data, beside only that volume, is refused" \
+      'printf "volumes:\n  postgres-data:\n    name: acme_postgres-data\n" >"${T}/docker-compose.override.yml"
+       echo acme_postgres-data >"${H}/docker-volumes"'
     named "$via" metafour2 metafour2 \
       "a fresh bundle naming metafour2 beside every kind of state of OTHER projects is accepted" \
       'printf "tetrix_postgres-data\nmetafour_postgres-data\nmetafour20_postgres-data\n" >"${H}/docker-volumes"
@@ -527,6 +615,13 @@ echo tetrix_postgres-data >"${H}/docker-volumes"
 same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle beside tetrix volumes is refused"
 echo "$SECRET" >"${T}/.env"
 same "$(decide_zsh "$H" "$T")" "tetrix record" "sourced from zsh: an installed bundle keeps tetrix"
+printf 'name: legacy\n' >"${T}/docker-compose.override.yml"
+same "$(decide_zsh "$H" "$T")" "legacy record" \
+  "sourced from zsh: an installed bundle whose override sets name: legacy records legacy"
+ran_from "$H" "$T" tetrix2
+same "$(decide_zsh "$H" "$T")" refused \
+  "sourced from zsh: an installed bundle whose containers run under tetrix2 only is refused"
+rm "${T}/docker-compose.override.yml"; : >"${H}/docker-workdirs"
 rm -rf "$H" "$T"; new_tree "$T"; new_host "$H"
 echo metafour2_postgres-data >"${H}/docker-volumes"; echo COMPOSE_PROJECT_NAME=metafour2 >"${T}/.env"
 same "$(decide_zsh "$H" "$T")" refused "sourced from zsh: a fresh bundle naming a project the host holds is refused"
@@ -541,6 +636,15 @@ same "$(COMPOSE_PROJECT_NAME=tetrix decide_zsh "$H" "$T")" refused \
 printf 'POSTGRES_PASSWORD=x\nCOMPOSE_PROJECT_NAME=metafour2\n' >"${T}/.env"
 same "$(COMPOSE_PROJECT_NAME=metafour3 decide_zsh "$H" "$T")" refused \
   "sourced from zsh: the environment and .env naming two projects is refused"
+ran_from "$H" "$T" metafour2; ran_from "$H" "$T" acme
+# shellcheck disable=SC2016  # expanded by zsh
+err="$(COMPOSE_PROJECT_NAME=metafour3 with_host "$H" zsh -fc '. "$1/scripts/install-family.sh"; install_family_project "$1"' \
+  zsh "$T" 2>&1 >/dev/null)"
+case "$err" in
+  *"from this directory belong to: acme, metafour2"*"Set COMPOSE_PROJECT_NAME in .env"*)
+    ok "sourced from zsh: the env/.env refusal lists this directory's projects" ;;
+  *) bad "sourced from zsh: the env/.env refusal does not list this directory's projects (got: ${err})" ;;
+esac
 
 printf '\n── B. setup.sh, then real compose ──\n'
 # B1: a fresh tree on an empty host.
@@ -568,6 +672,33 @@ if run_setup "$HB2" "$B2"; then
 else
   bad "setup.sh failed on an installed tree: $(tail -3 "${B2}.setup.log" | tr '\n' ' ')"
 fi
+
+# B2n: installed trees whose override file, or a COMPOSE_FILE overlay, named the
+# project before the record. setup.sh records that name, not the file's tetrix.
+named_by_file() {
+  local how="$1" tree host
+  tree="${WORK}/b2-${how}/tree"; host="${tree%/tree}/host"
+  new_tree "$tree"; new_host "$host"
+  cp "${tree}/.env.example" "${tree}/.env"
+  printf 'POSTGRES_PASSWORD=pre-existing\n' >>"${tree}/.env"
+  if [ "$how" = override ]; then
+    printf 'name: legacy\n' >"${tree}/docker-compose.override.yml"
+  else
+    printf 'name: legacy\n' >"${tree}/extra.yml"
+    printf 'COMPOSE_FILE=docker-compose.yml:extra.yml\n' >>"${tree}/.env"
+  fi
+  printf 'legacy_postgres-data\nlegacy_vault-data\n' >"${host}/docker-volumes"
+  expect_compose "$tree" legacy "installed tree named legacy by ${how}, new bundle, no setup.sh"
+  if run_setup "$host" "$tree"; then
+    same "$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "${tree}/.env")" legacy \
+      "installed tree named legacy by ${how}: setup.sh records legacy"
+    expect_compose "$tree" legacy "installed tree named legacy by ${how}, after setup.sh"
+  else
+    bad "setup.sh failed on a tree named legacy by ${how}: $(tail -3 "${tree}.setup.log" | tr '\n' ' ')"
+  fi
+}
+named_by_file override
+named_by_file composefile
 
 # B3: an installed tree that already runs under a name of its own, in each
 # spelling compose accepts. setup.sh keeps it and writes no second name.

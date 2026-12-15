@@ -4,6 +4,23 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
+This tree is **1.1.45**, which is not released yet. Until its GitHub Release exists, install the
+latest published release below. 1.1.45 matches Helm chart 1.1.45 and moves five first-party images
+in Docker Compose and Helm to the newest build each repository has published. Nothing you see
+changes. No migration, no new settings, no permission changes. In 1.1.45:
+
+- **Images:** daemon and remote `sha-a88b3c3` (was `sha-a74f7f2`); Keycloak `sha-0eb7bd5` (was
+  `sha-db795cb`, the same Keycloak 26.8.1 and sign-in theme); front-end `sha-d016363` (was
+  `sha-96feadf`); gateway `sha-5dc0e64` (was `sha-4f6a881`). Admin-api, licensing and updater stay
+  on `sha-6dcaaea`, because the newer `sha-d276a97` build changes only CI and was never pushed to
+  Docker Hub. Collectors and pack runner stay on `sha-95feaf4` and the audit log service on
+  `sha-3bc85c6`.
+- **What changes:** the Keycloak, front-end and gateway images are the same code rebuilt;
+  only how they are published changed. The daemon image adds a `metafouraidb` name for the daemon
+  binary (the container still starts `tetrixaidb`) and serves every metric under both its
+  `tetrixaidb_*` and `metafouraidb_*` name, as before.
+- **Rollback to 1.1.44:** supported. The daemon and remote have code changes in 1.1.45, but no migration and no new setting, so rolling back needs no data step.
+
 Latest published release: **1.1.44**
 ([GitHub Release](https://github.com/deskree-inc/tetrix-install/releases/tag/v1.1.44)).
 1.1.44 matches Helm chart 1.1.44. On Helm, the platform's services take their Metafour names. Docker
@@ -712,9 +729,11 @@ An installed directory keeps the project it ran under, including a `name:` its
 `docker-compose.override.yml` or a `COMPOSE_FILE` overlay sets. One case is not caught: a stack
 first set up with `COMPOSE_PROJECT_NAME` exported, and never named in `.env`, is recorded as
 `tetrix` if `setup.sh` is re-run without that export after its containers were removed or while
-Docker is stopped. Keep exporting the name for such a stack, or set it in `.env` first. A `.env`
-that still names the legacy Logto-era `COMPOSE_FILE` overlay, whose file no longer exists, is
-refused until that `COMPOSE_FILE` line is removed.
+Docker is stopped. Keep exporting the name for such a stack, or set it in `.env` first. The
+container check can miss when compose and `setup.sh` reach this directory through different
+spellings of its path, such as a symlink; keep `COMPOSE_PROJECT_NAME` in `.env`. A `.env` that
+still names the legacy Logto-era `COMPOSE_FILE` overlay, whose file no longer exists, is refused
+until that `COMPOSE_FILE` line is removed.
 
 **Collectors `sha-1361407` is a one-way schema advance from anything older than `sha-fea66c8`.** The
 migrate job runs `alembic upgrade head`. `sha-1361407` adds no migration of its own; the schema stays at `0052_sandbox_refusal_counts`. `sha-fe43ac0` adds `0050_source_pack_record`, `0051_pack_leases` and `0052_sandbox_refusal_counts` (additive, no backfill). `sha-89ea7fa`, `sha-52b0d41` and `sha-41aaa36` add no migration of their own. `sha-fea66c8` adds `0049_source_packs` (one new table, no backfill). `sha-948ecb6`, `sha-975a9f6`, `sha-9058736` and `sha-2c700ce` add no migration of their own. `sha-7055373` adds `0047_finding_result_watermark` and

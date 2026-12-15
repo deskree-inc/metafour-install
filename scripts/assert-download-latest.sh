@@ -3,6 +3,7 @@
 # modes, and it fails closed — no bundle download — when public-release.json
 # cannot be fetched, is not JSON, or has a missing or malformed field. A stub
 # `curl` first on PATH serves the metadata and logs every URL it is asked for.
+# `--dev-main` must install a branch archive whatever its top-level folder is called.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,13 +14,19 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "${work}/bin"
 cat > "${work}/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-url=""
-for a in "$@"; do case "$a" in http*) url="$a" ;; esac; done
+url="" out="" prev=""
+for a in "$@"; do
+  case "$a" in http*) url="$a" ;; esac
+  [ "$prev" = "-o" ] && out="$a"
+  prev="$a"
+done
 printf '%s\n' "$url" >> "${STUB_LOG}"
 case "$url" in
   */releases/latest/download/public-release.json)
     [ "${STUB_META_FAIL:-}" = 1 ] && exit 22
     printf '%s' "${STUB_META}" ;;
+  */archive/refs/heads/main.tar.gz)
+    cp "${STUB_TARBALL}" "$out" ;;
   *) exit 22 ;;
 esac
 STUB
@@ -75,5 +82,28 @@ if ! grep -qx "https://github.com/deskree-inc/tetrix-install/releases/download/v
   fail=1
 fi
 
-[ "$fail" = 0 ] && echo "download.sh --latest: all checks passed"
+# --dev-main installs the branch archive whatever its top-level folder is called.
+src="${work}/src"
+mkdir -p "${src}/scripts"
+printf 'services: {}\n' > "${src}/docker-compose.yml"
+printf '#!/usr/bin/env bash\n' > "${src}/scripts/setup.sh"
+git -C "$src" init -q
+git -C "$src" add -A
+git -C "$src" -c user.name=t -c user.email=t@example.invalid commit -qm fixture
+# git archive writes the same layout GitHub serves, pax global header included.
+git -C "$src" archive --format=tar.gz --prefix=anything-main/ -o "${work}/main.tar.gz" HEAD
+dev="${work}/dev"
+: > "${work}/dev-main.log"
+if STUB_LOG="${work}/dev-main.log" STUB_TARBALL="${work}/main.tar.gz" TETRIX_DOCKER_METHOD='' \
+     PATH="${work}/bin:${PATH}" bash "$DL" --dev-main "$dev" >"${work}/dev-main.out" 2>&1 \
+   && [ -f "${dev}/docker-compose.yml" ] && [ -x "${dev}/scripts/setup.sh" ] \
+   && [ ! -e "${dev}/anything-main" ]; then
+  echo "ok   dev-main-any-folder-name"
+else
+  echo "FAIL dev-main-any-folder-name: bundle root not installed at the destination"
+  sed 's/^/    /' "${work}/dev-main.out"
+  fail=1
+fi
+
+[ "$fail" = 0 ] && echo "download.sh --latest and --dev-main: all checks passed"
 exit "$fail"

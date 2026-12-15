@@ -6,8 +6,11 @@
 #   I1  No weaker than base. Where base refuses, head refuses and leaves the tree
 #       byte-identical.
 #   I2  Installed stacks keep theirs. A tree set up by base under an environment
-#       name E, then given this head's files, re-runs under E: head exits 0,
-#       resolves the project base resolves, and changes no secret line.
+#       name E, or a name its override file or COMPOSE_FILE overlay sets, then
+#       given this head's files, re-runs under E: head exits 0, resolves the
+#       project base resolves, and changes no secret line. A cell with
+#       rerun=unset re-runs with no name exported instead. Where head refuses, it
+#       leaves the tree byte-identical.
 #   I3  Writer and reader agree. After head exits 0, `docker compose config` with
 #       no COMPOSE_PROJECT_NAME resolves the name head printed, and a Postgres
 #       password compose resolved before the run is unchanged.
@@ -57,8 +60,10 @@ head-accepts|fresh *name=export *host=tetrix *|Compose runs this directory as ac
 head-accepts|fresh *name=blank *host=tetrix *|As name=export.
 head-accepts|fresh *name=spaces *host=tetrix *|As name=export.
 head-accepts|fresh *name=dup-empty *host=other *|Compose reads no name; head records metafour, leaving acme alone. Base read acme from the first line.
-I3-name|fresh *pw=plain name=none *env=metafour*|S2, kept at base parity: a tree setup.sh ran in, with no name in .env, runs under an exported name and does not record it.
+I3-name|fresh dotenv=example pw=plain name=none rt=no env=metafour host=tetrix docker=up|S2, kept at base parity: a tree setup.sh ran in, with no name in .env, runs under an exported name and does not record it.
+I3-name|fresh dotenv=example pw=plain name=none rt=no env=metafour2 host=tetrix docker=up|As above.
 I3-name|installed *name=none *env=tetrix2 *|As above: such an install may always have run with that name exported.
+I2-refused|installed dotenv=example pw=none name=none rt=no env=tetrix2 host=own docker=up rerun=unset|Base ran this tree under an exported tetrix2, and it is re-run without the export. Its containers carry this directory and project tetrix2, so head refuses and lists them: nothing on the tree names tetrix2, so any record would be a guess, and tetrix is the project of any other install named so. The tree is left as it was.
 I3-name|installed *name=none *env=metafour *|As above.
 I3-password|fresh dotenv=absent pw=export *host=clean *|A new install: setup.sh does not read this spelling, so it appends a generated password, which compose uses. Base does the same. No data exists yet.
 I3-password|fresh dotenv=absent pw=blank *host=clean *|As pw=export.
@@ -77,6 +82,16 @@ STUB
 case "${1:-} ${2:-}" in
   "volume ls"|"network ls"|"ps -a"|"info ")
     [ "${FAKE_DOCKER_DOWN:-0}" = 1 ] && exit 1
+    # Containers by the directory compose stamped on them: docker-workdirs holds
+    # "<directory><TAB><project>" lines.
+    for arg in "$@"; do
+      case "$arg" in
+        label=com.docker.compose.project.working_dir=*)
+          awk -F '\t' -v d="${arg#label=com.docker.compose.project.working_dir=}" '$1 == d { print $2 }' \
+            "${FAKE_HOST}/docker-workdirs" 2>/dev/null
+          exit 0 ;;
+      esac
+    done
     case "$1" in
       volume) f=volumes ;; network) f=networks ;; ps) f=containers ;; *) exit 0 ;;
     esac
@@ -129,6 +144,8 @@ cells() {
       echo "fresh dotenv=example pw=${pw} name=none rt=no env=unset host=${host} docker=up"
     done
   done
+  # An override pinning a volume with the prefix of the project .env names.
+  echo "fresh dotenv=example pw=none name=plain rt=no env=unset host=pin-acme docker=up"
   # Name spellings, against a clean host, the named project's state, and tetrix's.
   for name in plain export blank spaces quoted dup-empty crlf; do
     for host in clean other tetrix; do
@@ -165,6 +182,12 @@ cells() {
     echo "installed dotenv=example pw=none name=none rt=no env=${env} host=own docker=down"
   done
   echo "installed dotenv=example pw=none name=plain rt=no env=unset host=own+metafour docker=up"
+  # The project named by an override file or a COMPOSE_FILE overlay, not .env.
+  for name in override composefile; do
+    echo "installed dotenv=example pw=none name=${name} rt=no env=unset host=own docker=up"
+  done
+  # Set up under an exported name, re-run without it.
+  echo "installed dotenv=example pw=none name=none rt=no env=tetrix2 host=own docker=up rerun=unset"
 }
 
 # ── One cell ──────────────────────────────────────────────────────────────────
@@ -191,6 +214,7 @@ name_seed() {
     quoted) printf 'COMPOSE_PROJECT_NAME="acme"\n' ;;
     dup-empty) printf 'COMPOSE_PROJECT_NAME=acme\nexport COMPOSE_PROJECT_NAME=\n' ;;
     crlf) printf 'COMPOSE_PROJECT_NAME=acme\r\n' ;;
+    composefile) printf 'COMPOSE_FILE=docker-compose.yml:extra.yml\n' ;;
   esac
 }
 
@@ -206,28 +230,38 @@ seed_tree() {
     printf '%s' "$seeds" >>"${tree}/.env"
   fi
   if [ "$rt" = yes ]; then mkdir -p "${tree}/runtime" "${tree}/certs"; fi
+  case "$name" in
+    override) printf 'name: legacy\n' >"${tree}/docker-compose.override.yml" ;;
+    composefile) printf 'name: legacy\n' >"${tree}/extra.yml" ;;
+  esac
   case "$host" in
     pin-install) printf 'volumes:\n  postgres-data:\n    name: tetrix_postgres-data\n' \
+                   >"${tree}/docker-compose.override.yml" ;;
+    pin-acme) printf 'volumes:\n  postgres-data:\n    name: acme_postgres-data\n' \
                    >"${tree}/docker-compose.override.yml" ;;
     pin-external) printf 'volumes:\n  shared-certs:\n    external: true\n    name: site-shared-certs\n' \
                    >"${tree}/docker-compose.override.yml" ;;
   esac
 }
 
-# add_project HOST P: what a started install of project P leaves on the host.
+# add_project HOST P [DIR]: what a started install of project P, run from DIR,
+# leaves on the host.
 add_project() {
   printf '%s_postgres-data\n%s_vault-data\n' "$2" "$2" >>"${1}/docker-volumes"
   echo "${2}_default" >>"${1}/docker-networks"
   echo "$2" >>"${1}/docker-containers"
+  printf '%s\t%s\n' "${3:-/srv/${2}}" "$2" >>"${1}/docker-workdirs"
 }
 
 seed_host() {
   local h="$1"
   mkdir -p "$h"; : >"${h}/docker-volumes"; : >"${h}/docker-networks"; : >"${h}/docker-containers"
+  : >"${h}/docker-workdirs"
   case "$2" in
     tetrix|metafour) add_project "$h" "$2" ;;
     other) add_project "$h" acme ;;
     pin-install) echo tetrix_postgres-data >"${h}/docker-volumes" ;;
+    pin-acme) echo acme_postgres-data >"${h}/docker-volumes" ;;
     pin-external) echo site-shared-certs >"${h}/docker-volumes" ;;
   esac
 }
@@ -294,13 +328,13 @@ i3() {
 run_cell() {
   CELL="$1"
   local kind dotenv pw name rt env host docker kv dir b h hh base_rc head_rc base_o head_o before pw0 \
-    project secrets
+    project secrets rerun="" henv
   kind="${CELL%% *}"
   for kv in ${CELL#* }; do
     case "$kv" in
       dotenv=*) dotenv="${kv#*=}" ;; pw=*) pw="${kv#*=}" ;; name=*) name="${kv#*=}" ;;
       rt=*) rt="${kv#*=}" ;; env=*) env="${kv#*=}" ;; host=*) host="${kv#*=}" ;;
-      docker=*) docker="${kv#*=}" ;;
+      docker=*) docker="${kv#*=}" ;; rerun=*) rerun="${kv#*=}" ;;
     esac
   done
   dir="$(mktemp -d "${WORK}/cell.XXXXXX")"
@@ -333,16 +367,18 @@ run_cell() {
     base_rc=0; run_setup "$b" "$hh" "$env" up || base_rc=$?
     if [ "$base_rc" != 0 ]; then finding "error(base set-up exit ${base_rc})"; rm -rf "$dir"; return; fi
     project="$(compose_name "$b" "$env")"
-    add_project "$hh" "$project"
+    add_project "$hh" "$project" "$b"
     case "$host" in *+metafour) add_project "$hh" metafour ;; esac
     # The upgrade: this head's files over the installed directory.
     (cd "${WORK}/head-src" && tar -cf - .) | (cd "$b" && tar -xf -)
-    secrets="$(secret_lines "$b")"; pw0="$(compose_password "$b")"
-    head_rc=0; run_setup "$b" "$hh" "$env" "$docker" || head_rc=$?
+    secrets="$(secret_lines "$b")"; pw0="$(compose_password "$b")"; before="$(snapshot "$b")"
+    henv="${rerun:-$env}"
+    head_rc=0; run_setup "$b" "$hh" "$henv" "$docker" || head_rc=$?
     if [ "$head_rc" != 0 ]; then
       finding I2-refused
+      [ "$(snapshot "$b")" = "$before" ] || finding head-refuses-but-writes
     else
-      [ "$(compose_name "$b" "$env")" = "$project" ] || finding I2-project
+      [ "$(compose_name "$b" "$henv")" = "$project" ] || finding I2-project
       # Changed or removed, not added: base did not end its .env with a newline
       # before appending, so a key it glued onto the line before is set again.
       [ -z "$(LC_ALL=C comm -23 <(printf '%s\n' "$secrets") <(secret_lines "$b"))" ] \
@@ -369,7 +405,9 @@ for tool in git python3 openssl envsubst; do
 done
 unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES TETRIX_DEPLOYMENT_MODE
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/install-family-vs-base.XXXXXX")"
+# Spelled as pwd spells it (no "//" from a TMPDIR ending in "/"): compose labels a
+# container with its directory that way.
+WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/install-family-vs-base.XXXXXX")" && pwd)"
 trap 'rm -rf "$WORK"' EXIT
 export WORK REAL_DOCKER
 write_stubs "${WORK}/bin"
@@ -389,9 +427,13 @@ fi
 
 cells >"${WORK}/cells"
 echo "Running $(wc -l <"${WORK}/cells" | tr -d ' ') cells against base ${BASE:0:7}, ${JOBS:-4} at a time"
-tr '\n' '\0' <"${WORK}/cells" | xargs -0 -n 1 -P "${JOBS:-4}" bash "$SELF" --cell >"${WORK}/findings"
-
 FAIL=0
+# A cell that crashes (a bash error under set -u, say) exits non-zero before it
+# reports, and its findings would be missing.
+if ! tr '\n' '\0' <"${WORK}/cells" | xargs -0 -n 1 -P "${JOBS:-4}" bash "$SELF" --cell >"${WORK}/findings"; then
+  echo "FAIL: a cell exited non-zero, so its findings are missing (its error is above)" >&2
+  FAIL=1
+fi
 while IFS='|' read -r kind cell; do
   [ -n "$kind" ] || continue
   why=""
@@ -420,7 +462,8 @@ done <<<"$ALLOWED"
 
 total="$(wc -l <"${WORK}/cells" | tr -d ' ')"
 if [ "$FAIL" -gt 0 ]; then
-  printf '\nFAIL: %d unexpected difference(s) from base over %d cells\n' "$FAIL" "$total" >&2
+  printf '\nFAIL: %d crash(es), unexpected difference(s) or stale allowance(s) over %d cells\n' \
+    "$FAIL" "$total" >&2
   exit 1
 fi
 printf '\nPASS: head against base %s over %d cells, every difference listed\n' "${BASE:0:7}" "$total"

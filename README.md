@@ -590,8 +590,12 @@ Put your Deskree license token in `.env` as `LICENSE_TOKEN=…` **before** setup
   when the host already holds another install's volumes, network or containers: of `tetrix` or
   `metafour` when this directory names no project, or of the project it names in `.env` or the
   environment. The refusal lists them and the ways forward. A directory `setup.sh` has already
-  run in, meaning one whose `.env` holds the `POSTGRES_PASSWORD` it generated, goes ahead with
-  its own name, even while Docker is down. `runtime/` or `certs/` alone do not count
+  run in goes ahead with its own name, even while Docker is down. What counts is a non-empty
+  `POSTGRES_PASSWORD=` line in `.env`, the form `setup.sh` writes; `export POSTGRES_PASSWORD=…`
+  or a line with blanks before the name or around `=` does not. `runtime/` or `certs/` alone do
+  not count either. A password you pin in `.env` before the first setup counts too, so that
+  install is set up as `tetrix`: to have it born `metafour`, also set
+  `COMPOSE_PROJECT_NAME=metafour` in `.env`
 - Refuse, in any directory, when `COMPOSE_PROJECT_NAME` in the environment and in `.env` name
   different projects
 - **Prompt only for `OPENAI_API_KEY`** (or `export OPENAI_API_KEY=sk-...` first)

@@ -459,7 +459,7 @@ TETRIX_HOST="$(get_env_key TETRIX_HOST)"
 TETRIX_HOST="${TETRIX_HOST:-tetrix.local}"
 TETRIX_IMAGE_TAG="$(get_env_key TETRIX_IMAGE_TAG)"
 # Match docker-compose.yml default (do not fall back to :latest).
-TETRIX_IMAGE_TAG="${TETRIX_IMAGE_TAG:-sha-a88b3c3}"
+TETRIX_IMAGE_TAG="${TETRIX_IMAGE_TAG:-sha-e9aa591}"
 KEYCLOAK_OWNER_EMAIL="$(get_env_key KEYCLOAK_OWNER_EMAIL)"
 AIDB_USERNAME="$(get_env_key AIDB_USERNAME)"
 

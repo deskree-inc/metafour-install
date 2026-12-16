@@ -4,20 +4,16 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.46**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.46)).
-1.1.46 matches Helm chart 1.1.46 and changes no image: every first-party pin is the one 1.1.45
-ships. No migration, no new settings, no permission changes. In 1.1.46:
+Latest published release: **1.1.47**
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.47)).
+Its Helm chart 1.1.47 was never published, so for Helm the newest chart is still 1.1.46.
 
-- **`download.sh --dev-main`:** it no longer depends on the name of the top folder in the branch
-  archive it downloads, and it exits with an error instead of printing "Ready" when the archive has
-  no `docker-compose.yml`.
-- **Rollback to 1.1.45:** supported. Nothing in 1.1.46 touches your data, so rolling back needs no
-  data step.
+This tree is **1.1.48**, not yet published. It matches Helm chart 1.1.48 and replaces 1.1.47. It
+ships the same images as 1.1.47; no pin moves. The Helm chart's publish gate now logs in to Docker
+Hub first, so the chart can be published. No migration, no new settings, no permission changes.
 
-This tree is **1.1.47**, not yet published. It matches Helm chart 1.1.47 and moves every
-first-party image with a newer published build to that build, in Docker Compose and Helm. No
-migration, no new settings, no permission changes. In 1.1.47:
+1.1.47 (published for Docker Compose only) moves every first-party image with a newer published
+build to that build. No migration, no new settings, no permission changes. In 1.1.47:
 
 - **Images:** daemon and remote `sha-e9aa591` (was `sha-a88b3c3`); collectors and pack runner
   `sha-83d2082` (was `sha-95feaf4`); front-end `sha-edf720a` (was `sha-d016363`); gateway
@@ -30,6 +26,15 @@ migration, no new settings, no permission changes. In 1.1.47:
   run the same code as before; only docs, CI and image labels changed.
 - **Rollback to 1.1.46:** supported. No migration and no new setting, so rolling back needs no data
   step.
+
+1.1.46 (published) matches Helm chart 1.1.46 and changes no image: every first-party pin is the one
+1.1.45 ships. No migration, no new settings, no permission changes. In 1.1.46:
+
+- **`download.sh --dev-main`:** it no longer depends on the name of the top folder in the branch
+  archive it downloads, and it exits with an error instead of printing "Ready" when the archive has
+  no `docker-compose.yml`.
+- **Rollback to 1.1.45:** supported. Nothing in 1.1.46 touches your data, so rolling back needs no
+  data step.
 
 1.1.45 (published) matches Helm chart 1.1.45 and moves five first-party images
 in Docker Compose and Helm to the newest build each repository has published. Nothing you see

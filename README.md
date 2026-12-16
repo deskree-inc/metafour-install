@@ -15,6 +15,22 @@ ships. No migration, no new settings, no permission changes. In 1.1.46:
 - **Rollback to 1.1.45:** supported. Nothing in 1.1.46 touches your data, so rolling back needs no
   data step.
 
+This tree is **1.1.47**, not yet published. It matches Helm chart 1.1.47 and moves every
+first-party image with a newer published build to that build, in Docker Compose and Helm. No
+migration, no new settings, no permission changes. In 1.1.47:
+
+- **Images:** daemon and remote `sha-e9aa591` (was `sha-a88b3c3`); collectors and pack runner
+  `sha-83d2082` (was `sha-95feaf4`); front-end `sha-edf720a` (was `sha-d016363`); gateway
+  `sha-22775f2` (was `sha-5dc0e64`); Keycloak `sha-e806e2c` (was `sha-0eb7bd5`, the same Keycloak
+  26.8.1 and sign-in theme); admin-api, licensing and updater `sha-a9c3869` (were `sha-6dcaaea`).
+  The audit log service stays on `sha-3bc85c6`, already its newest build.
+- **What changes:** collectors fix four sync bugs. A first sync resumes after an interruption. A
+  webhook that arrives during a pending full sync keeps it a full sync. Stopping a run keeps the
+  syncs waiting behind it. A stale queue message is picked up by one worker only. The other images
+  run the same code as before; only docs, CI and image labels changed.
+- **Rollback to 1.1.46:** supported. No migration and no new setting, so rolling back needs no data
+  step.
+
 1.1.45 (published) matches Helm chart 1.1.45 and moves five first-party images
 in Docker Compose and Helm to the newest build each repository has published. Nothing you see
 changes. No migration, no new settings, no permission changes. In 1.1.45:

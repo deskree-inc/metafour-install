@@ -183,8 +183,8 @@ for new installs**.
 | `adminApi.updater.registryBroker.enabled` | `true` | Refresh the pull credential from the license. Turn off together with `global.imageOrigin=""`. |
 | `licensing.inviteEmail` | `true` | Send invitation email from the app. |
 
-Your seat count comes from your license token; no chart setting changes it. Charts up to 1.1.40 also
-have `licensing.totalSeats`, which nothing reads; leave it unset (from 1.1.41 the chart warns if it is set).
+Your seat count comes from your license token; no chart setting changes it. Charts up to 1.1.46 also
+have `licensing.totalSeats`, which nothing reads; leave it unset (from 1.1.47 the chart warns if it is set).
 
 ### Administration and self-service upgrades
 

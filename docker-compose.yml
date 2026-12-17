@@ -1,4 +1,4 @@
-# Tetrix local full stack — Keycloak-native Helm twin (Wave 5 greenfield).
+# Metafour local full stack — Keycloak-native Helm twin (Wave 5 greenfield).
 # Bootstrap: ./scripts/setup.sh
 #
 # The project name of an install whose .env does not name one. setup.sh records
@@ -340,7 +340,7 @@ services:
     restart: unless-stopped
 
   vault-init:
-    # Runs as ROOT by default, which is what Tetrix Cloud needs: there the whole
+    # Runs as ROOT by default, which is what Metafour Cloud needs: there the whole
     # stack runs as root out of /opt/tetrix, and this service's only job is to
     # write runtime/vault*.env — files it chmod 600s itself.
     #

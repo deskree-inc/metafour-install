@@ -1,4 +1,4 @@
-# Customer-safe Helm values skeleton for Tetrix Enterprise 0.8.54 (latest published chart).
+# Customer-safe Helm values skeleton for Metafour Enterprise 0.8.54 (latest published chart).
 # Commented keys only — no hostnames, no secrets, no cluster names.
 #
 # Install:
@@ -8,7 +8,7 @@
 #     --namespace tetrix --create-namespace \
 #     --timeout 25m --wait=false \
 #     -f values-reference.yaml \
-#     --set ingress.host=tetrix.yourcompany.com \
+#     --set ingress.host=metafour.yourcompany.com \
 #     --set ingress.tls.certManager.clusterIssuer=letsencrypt-prod \
 #     --set-file secrets.licenseToken=./license.jwt
 #
@@ -30,13 +30,13 @@
 # Ingress and TLS
 # ---------------------------------------------------------------------------
 ingress:
-  # host: tetrix.example.com               # required; must resolve from inside the cluster
+  # host: metafour.example.com             # required; must resolve from inside the cluster
   # publicPort: ""                         # e.g. "18080" for kubectl port-forward evaluation
   tls:
     # enabled: true                        # false only for localhost evaluation
     certManager:
       clusterIssuer: letsencrypt-prod
-    # existingSecret: tetrix-tls           # alternative to cert-manager
+    # existingSecret: metafour-tls         # alternative to cert-manager
 
 # daemon:
 #   oidcLoopbackProxy:

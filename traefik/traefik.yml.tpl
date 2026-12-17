@@ -1,4 +1,4 @@
-# Tetrix edge static configuration — TEMPLATE. Rendered by
+# Metafour edge static configuration — TEMPLATE. Rendered by
 # scripts/render-traefik-tls.sh (called from scripts/setup.sh) to
 # ${TETRIX_TRAEFIK_DIR}/traefik.yml, which is what compose bind-mounts.
 #

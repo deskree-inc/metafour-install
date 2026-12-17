@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 # ── Cloud mode is refused outright ────────────────────────────────────────────
-# A Tetrix Cloud VM has no long-lived registry credential to keep fresh: the
+# A Metafour Cloud VM has no long-lived registry credential to keep fresh: the
 # deployment license IS the credential and registry-login.sh uses it just in time,
 # in tmpfs, for the duration of one pull. Installing this timer there would
 # create exactly what the design removes — a credential sitting in a persistent
@@ -35,7 +35,7 @@ if [ "${CRED_MODE:-dev}" = "cloud" ]; then
   cat >&2 <<'EOF'
 ERROR: this timer is refused in cloud mode.
 
-Tetrix Cloud has no broker credential to refresh. The deployment license is the
+Metafour Cloud has no broker credential to refresh. The deployment license is the
 registry password and the deployment UUID is the username; scripts/cloud-up.sh
 calls registry-login.sh --pull, which logs in to a tmpfs Docker config, pulls the
 pinned digests, logs out, and deletes the config. Nothing is left to expire.
@@ -115,7 +115,7 @@ systemd_install() {
 
   sudo tee "$svc" >/dev/null <<EOF
 [Unit]
-Description=Refresh the Tetrix registry pull credential (ADR-0024)
+Description=Refresh the Metafour registry pull credential (ADR-0024)
 Documentation=https://github.com/deskree-inc/metafour-install/blob/main/README.md
 After=network-online.target docker.service
 Wants=network-online.target
@@ -131,7 +131,7 @@ EOF
 
   sudo tee "$tmr" >/dev/null <<EOF
 [Unit]
-Description=Refresh the Tetrix registry pull credential every 30 minutes
+Description=Refresh the Metafour registry pull credential every 30 minutes
 Documentation=https://github.com/deskree-inc/metafour-install/blob/main/README.md
 
 [Timer]

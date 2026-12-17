@@ -4,13 +4,29 @@ Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.47**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.47)).
-Its Helm chart 1.1.47 was never published, so for Helm the newest chart is still 1.1.46.
+Latest published release: **1.1.48**
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.48)), with Helm
+chart 1.1.48.
 
-This tree is **1.1.48**, not yet published. It matches Helm chart 1.1.48 and replaces 1.1.47. It
-ships the same images as 1.1.47; no pin moves. The Helm chart's publish gate now logs in to Docker
-Hub first, so the chart can be published. No migration, no new settings, no permission changes.
+This tree is **1.1.49**, not yet published. It matches Helm chart 1.1.49. No migration and no new
+settings. In 1.1.49:
+
+- **Images:** daemon and remote `sha-3bcf391` (were `sha-e9aa591`); collectors and pack runner
+  `sha-7f0bc3b` (were `sha-83d2082`). Every other image stays on the 1.1.48 pin, already its newest
+  published build.
+- **What changes:** the daemon no longer reprocesses an unchanged keyword index at every start
+  (on a large index that blocked document writes for many minutes per start); a real settings
+  change is sent once. Collectors fix three sync bugs: a handed-back queue claim can no longer undo
+  a newer one, an admin stop leaves another worker's claim and later sync requests alone, and a
+  first sync keeps an admin's edit to the connection. Triage's keyword backlog warning uses the
+  daemon's write wait.
+- **Permission change, only if you run your own Meilisearch with a scoped API key:** that key now
+  needs `indexes.get`, `settings.get` and `tasks.get`, or the daemon fails to start with a 403. The
+  bundled Meilisearch uses the master key and is not affected.
+- **Rollback to 1.1.48:** supported. No migration, so rolling back needs no data step.
+
+1.1.48 (published) matches Helm chart 1.1.48 and ships the same images as 1.1.47; no pin moves.
+The Helm chart's publish gate logs in to Docker Hub first, so the chart can be published.
 
 1.1.47 (published for Docker Compose only) moves every first-party image with a newer published
 build to that build. No migration, no new settings, no permission changes. In 1.1.47:

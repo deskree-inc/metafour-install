@@ -11,7 +11,7 @@
 # BOUNDARY — do not widen this (tetrix-architecture Gate 0, verdict B on #235):
 # this resolver is READ-ONLY, INSTALL-TIME, and `organizations`-ONLY. The moment it INSERTs or
 # UPDATEs anything in aidb, or the read moves onto a request path, it breaks platform invariant 2
-# ("AIDB is written only through the Metafour SDK") and the change stops being architecture-legal.
+# ("AIDB is written only through the Tetrix SDK") and the change stops being architecture-legal.
 # It also must never remove, disable or reconcile a Keycloak group or membership — that is
 # tetrix-admin-api's (ADR-0023 D2/D3, ADR-0009 D5).
 #

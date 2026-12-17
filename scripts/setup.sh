@@ -23,7 +23,7 @@ Usage: ./scripts/setup.sh [--no-start]
   fetches Deskree ops license verify keys into .local-license-keys/,
   then runs "docker compose up -d" unless --no-start is passed.
 
-  Chart-managed secrets match Helm (tetrix/aidb/postgres/neo4j/meili/minio/
+  Chart-managed secrets match Helm (platform/aidb/postgres/neo4j/meili/minio/
   Keycloak/collectors CP). Skip the OpenAI prompt by exporting OPENAI_API_KEY
   or setting it in .env first. Network access to ops.deskree.com is required
   (no empty/dev-key fallback).

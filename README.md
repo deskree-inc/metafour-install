@@ -1,12 +1,12 @@
-# Tetrix Enterprise installers
+# Metafour Enterprise installers
 
-Public installers for **Tetrix Enterprise**: Docker Compose (this repository)
+Public installers for **Metafour Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
 Latest published release: **1.1.48**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.48)), with Helm
-chart 1.1.48.
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.48)), with
+Helm chart 1.1.48.
 
 This tree is **1.1.49**, not yet published. It matches Helm chart 1.1.49. No migration and no new
 settings. In 1.1.49:
@@ -23,10 +23,15 @@ settings. In 1.1.49:
 - **Permission change, only if you run your own Meilisearch with a scoped API key:** that key now
   needs `indexes.get`, `settings.get` and `tasks.get`, or the daemon fails to start with a 403. The
   bundled Meilisearch uses the master key and is not affected.
+- **Metafour text:** the installer's messages, this guide, `HELM.md` and the `.env.example`
+  comments say Metafour, and a new install's `.env` starts with
+  `KEYCLOAK_OWNER_EMAIL=owner@metafour.local`. An existing install keeps its own `.env`, so its
+  owner account, host name, object store bucket and Compose project stay as they are.
 - **Rollback to 1.1.48:** supported. No migration, so rolling back needs no data step.
 
-1.1.48 (published) matches Helm chart 1.1.48 and ships the same images as 1.1.47; no pin moves.
-The Helm chart's publish gate logs in to Docker Hub first, so the chart can be published.
+1.1.48 (published) matches Helm chart 1.1.48 and replaces 1.1.47. It ships the same images as
+1.1.47; no pin moves. The Helm chart's publish gate now logs in to Docker Hub first, so the chart
+can be published. No migration, no new settings, no permission changes.
 
 1.1.47 (published for Docker Compose only) moves every first-party image with a newer published
 build to that build. No migration, no new settings, no permission changes. In 1.1.47:
@@ -536,7 +541,7 @@ helm upgrade --install tetrix \
   --version 1.1.46 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
-  --set ingress.host=tetrix.yourcompany.com \
+  --set ingress.host=metafour.yourcompany.com \
   --set ingress.tls.certManager.clusterIssuer=letsencrypt-prod \
   --set-file secrets.licenseToken=./license.jwt
 ```
@@ -562,7 +567,7 @@ helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.46 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
-  --set ingress.host=tetrix.yourcompany.com \
+  --set ingress.host=metafour.yourcompany.com \
   --set ingress.tls.certManager.clusterIssuer=letsencrypt-prod \
   --set global.imageOrigin="" \
   --set adminApi.updater.registryBroker.enabled=false \
@@ -588,8 +593,8 @@ repository. The command doesn't change from release to release:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
-  | bash -s -- --latest ~/tetrix-docker
-cd ~/tetrix-docker
+  | bash -s -- --latest ~/metafour-docker
+cd ~/metafour-docker
 ```
 
 It reads `version` and `bundle_sha256` from that release's `public-release.json`,
@@ -607,8 +612,8 @@ later release, take both values from that release's `public-release.json`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
-  | bash -s -- --version 1.1.46 --sha256 59caae94d2e42498e56ab1218eb20890f0cf61ce0946d5886ab1d6d3019a1037 ~/tetrix-docker
-cd ~/tetrix-docker
+  | bash -s -- --version 1.1.46 --sha256 59caae94d2e42498e56ab1218eb20890f0cf61ce0946d5886ab1d6d3019a1037 ~/metafour-docker
+cd ~/metafour-docker
 ```
 
 In this mode `download.sh` refuses to run unless it gets **both** `--version` and
@@ -627,7 +632,7 @@ for a deployment you have to support:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
-  | bash -s -- --dev-main ~/tetrix-docker
+  | bash -s -- --dev-main ~/metafour-docker
 ```
 
 `--dev-main` cannot be combined with `--version` / `--sha256` or `--latest`.
@@ -759,7 +764,7 @@ stack's project, `setup.sh` refuses while the host holds that project's state. A
 starts a separate, empty install, and `setup.sh` copies nothing from the old directory.
 
 ```bash
-cd ~/tetrix-docker
+cd ~/metafour-docker   # or ~/tetrix-docker for an older install
 cp .env .env.backup
 tar -xzf deploy-docker-<version>.tgz --strip-components=1
 ./scripts/setup.sh --no-start

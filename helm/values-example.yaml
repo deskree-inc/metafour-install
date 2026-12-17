@@ -1,4 +1,4 @@
-# Minimal Helm values for Tetrix Enterprise.
+# Minimal Helm values for Metafour Enterprise.
 #
 # Parameter groups (see HELM.md and values-reference.yaml for the full catalog):
 #   global.*          image origin / pull secrets / storage class
@@ -25,12 +25,12 @@
 # Customer parameter catalog: ../HELM.md
 
 ingress:
-  host: tetrix.example.com
+  host: metafour.example.com
   tls:
     certManager:
       clusterIssuer: letsencrypt-prod
     # Or bring your own certificate:
-    # existingSecret: tetrix-tls
+    # existingSecret: metafour-tls
 
 secrets:
   # Prefer --set-file so the token never appears in shell history:

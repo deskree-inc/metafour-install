@@ -1,4 +1,4 @@
-# Tetrix dynamic TLS — TEMPLATE. Rendered by scripts/render-traefik-tls.sh to
+# Metafour dynamic TLS — TEMPLATE. Rendered by scripts/render-traefik-tls.sh to
 # ${TETRIX_TRAEFIK_DIR}/dynamic/tls.yml.
 #
 # self_signed  the certificate block below, exactly as local development has

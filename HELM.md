@@ -1,4 +1,4 @@
-# Tetrix Enterprise — Helm chart (customer reference)
+# Metafour Enterprise — Helm chart (customer reference)
 
 The chart is an **OCI artifact**. You do **not** clone a chart source tree
 (`templates/`, full `values.yaml`). Install with Helm 3.8+:
@@ -9,7 +9,7 @@ helm upgrade --install tetrix \
   --version 1.1.46 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
-  --set ingress.host=tetrix.yourcompany.com \
+  --set ingress.host=metafour.yourcompany.com \
   --set ingress.tls.certManager.clusterIssuer=letsencrypt-prod \
   --set-file secrets.licenseToken=./license.jwt
 ```
@@ -75,7 +75,7 @@ helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.46 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
-  --set ingress.host=tetrix.yourcompany.com \
+  --set ingress.host=metafour.yourcompany.com \
   --set ingress.tls.certManager.clusterIssuer=letsencrypt-prod \
   --set global.imageOrigin="" \
   --set adminApi.updater.registryBroker.enabled=false \
@@ -92,7 +92,7 @@ dedicated `control_plane` database.
 
 ### Using a pre-created Kubernetes secret
 
-`--set secrets.existingSecret=my-tetrix-secret` disables chart password
+`--set secrets.existingSecret=my-metafour-secret` disables chart password
 auto-generation. The secret must contain every key the enabled components need
 (Table 1.8-G below).
 
@@ -107,7 +107,7 @@ no usable default for a new install of that component.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `global.imageOrigin` | `registry.deskree.com/` | Where Tetrix's own images are pulled from. Empty string = Docker Hub (see unlicensed path). Third-party images keep their own origins. |
+| `global.imageOrigin` | `registry.deskree.com/` | Where Metafour's own images are pulled from. Empty string = Docker Hub (see unlicensed path). Third-party images keep their own origins. |
 | `global.imageRegistry` | *(empty)* | Prefix applied to every image, including third-party — for an air-gapped mirror (`registry.internal/`). |
 | `global.imagePullSecrets` | `[]` | Pull secrets on every pod. Required for private `deskree/*` Docker Hub pulls or a private mirror. |
 | `global.imageTag` | *(empty)* | Default tag for any component whose own tag is unset. |
@@ -117,7 +117,7 @@ no usable default for a new install of that component.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `ingress.enabled` | `true` | Expose Tetrix through the bundled edge proxy. |
+| `ingress.enabled` | `true` | Expose Metafour through the bundled edge proxy. |
 | `ingress.host` | `tetrix.example.com` | **Required.** Public hostname. Must resolve from inside the cluster. |
 | `ingress.publicPort` | *(empty)* | Optional non-standard port (e.g. `18080` for `kubectl port-forward`). |
 | `ingress.tls.enabled` | `true` | Terminate TLS at the edge. Set `false` only for localhost evaluation. |
@@ -133,7 +133,7 @@ no usable default for a new install of that component.
 
 ### Sign-in (identity provider)
 
-Tetrix bundles Keycloak at `/auth` (no separate DNS record). Logto is present
+Metafour bundles Keycloak at `/auth` (no separate DNS record). Logto is present
 only for existing installations that have not moved; it is **not recommended
 for new installs**.
 

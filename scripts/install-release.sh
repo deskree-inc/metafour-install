@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install-release.sh — verify and install an exact release bundle. OFFLINE.
 #
-# This is the only code path that turns bytes into an installed Tetrix project.
+# This is the only code path that turns bytes into an installed Metafour project.
 # It takes files, never URLs: on a tenant VM the OCI installer image has already
 # been pulled by digest and its contents are mounted read-only, so anything this
 # script could fetch would be a second, weaker trust path. On-prem, download.sh
@@ -285,4 +285,4 @@ else
   mv "$bundle_dir" "$DESTINATION"
 fi
 
-echo "Installed Tetrix ${VERSION} into ${DESTINATION}"
+echo "Installed Metafour ${VERSION} into ${DESTINATION}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch the Tetrix Compose bundle without cloning the full installer repository.
+# Fetch the Metafour Compose bundle without cloning the full installer repository.
 #
 # THREE EXPLICIT MODES, no default. Downloading whatever is on `main` used to be
 # what this script did when invoked with only a destination — convenient, and

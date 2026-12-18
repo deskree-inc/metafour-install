@@ -4,30 +4,32 @@ Public installers for **Metafour Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.48**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.48)), with
-Helm chart 1.1.48.
+Latest published release: **1.1.49**
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.49)), with
+Helm chart 1.1.49.
 
-This tree is **1.1.49**, not yet published. It matches Helm chart 1.1.49. No migration and no new
-settings. In 1.1.49:
+This tree is **1.1.50**, not yet published. It matches Helm chart 1.1.50. No new settings are
+required. In 1.1.50:
 
-- **Images:** daemon and remote `sha-3bcf391` (were `sha-e9aa591`); collectors and pack runner
-  `sha-7f0bc3b` (were `sha-83d2082`). Every other image stays on the 1.1.48 pin, already its newest
+- **Images:** daemon and remote `sha-39c189d` (were `sha-3bcf391`); collectors and pack runner
+  `sha-e5ccfa0` (were `sha-7f0bc3b`). Every other image stays on the 1.1.49 pin, already its newest
   published build.
-- **What changes:** the daemon no longer reprocesses an unchanged keyword index at every start
-  (on a large index that blocked document writes for many minutes per start); a real settings
-  change is sent once. Collectors fix three sync bugs: a handed-back queue claim can no longer undo
-  a newer one, an admin stop leaves another worker's claim and later sync requests alone, and a
-  first sync keeps an admin's edit to the connection. Triage's keyword backlog warning uses the
-  daemon's write wait.
-- **Permission change, only if you run your own Meilisearch with a scoped API key:** that key now
-  needs `indexes.get`, `settings.get` and `tasks.get`, or the daemon fails to start with a 403. The
-  bundled Meilisearch uses the master key and is not affected.
-- **Metafour text:** the installer's messages, this guide, `HELM.md` and the `.env.example`
-  comments say Metafour, and a new install's `.env` starts with
-  `KEYCLOAK_OWNER_EMAIL=owner@metafour.local`. An existing install keeps its own `.env`, so its
-  owner account, host name, object store bucket and Compose project stay as they are.
-- **Rollback to 1.1.48:** supported. No migration, so rolling back needs no data step.
+- **What changes:** a slow Meilisearch no longer fails a sync. When a keyword write's search task
+  is still queued at the end of the daemon's wait, the write is accepted and the daemon confirms
+  it in the background, re-sending it if needed. A call waits when more than
+  `MEILI_MAX_UNCONFIRMED_DOCUMENTS` writes are unconfirmed (optional, 5,000 by default). A daemon
+  restart no longer fails the syncs that were running or counts against their connections. Triage
+  warns when Meilisearch is backlogged and says syncs don't fail on it.
+- **Migration:** the daemon adds one table (`keyword_pending_writes`) when it starts. There is no
+  step for you to run.
+- **Rollback to 1.1.49:** supported. The 1.1.49 daemon ignores the new table, so rolling back needs
+  no data step.
+
+1.1.49 (published) matches Helm chart 1.1.49. It moves the daemon and remote to `sha-3bcf391` and
+collectors and the pack runner to `sha-7f0bc3b`: the daemon no longer reprocesses an unchanged
+keyword index at every start, and collectors fix three sync bugs. If you run your own Meilisearch
+with a scoped API key, that key needs `indexes.get`, `settings.get` and `tasks.get`. The installer's
+messages and docs say Metafour.
 
 1.1.48 (published) matches Helm chart 1.1.48 and replaces 1.1.47. It ships the same images as
 1.1.47; no pin moves. The Helm chart's publish gate now logs in to Docker Hub first, so the chart

@@ -4,12 +4,27 @@ Public installers for **Metafour Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.49**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.49)), with
-Helm chart 1.1.49.
+Latest published release: **1.1.50**
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.50)), with
+Helm chart 1.1.50.
 
-This tree is **1.1.50**, not yet published. It matches Helm chart 1.1.50. No new settings are
-required. In 1.1.50:
+This tree is **1.1.51**, not yet published. It matches Helm chart 1.1.51. No new settings are
+required. In 1.1.51:
+
+- **Images:** collectors and pack runner `sha-704f0bc` (were `sha-e5ccfa0`); front-end
+  `sha-ea9681f` (was `sha-edf720a`). Every other image stays on the 1.1.50 pin, already its newest
+  published build.
+- **What changes:** agent setup now uses the name Metafour: the setup snippets call the MCP server
+  `metafour`, and the agent instructions ask for a `Metafour-Session` commit trailer. An MCP entry
+  named `tetrix` that you added before is not removed; delete it so your editor does not list the
+  same server twice. The command-line indexer inside collectors is updated, without re-indexing
+  your code. A data source with a very long instance ID can now be connected. A Kubernetes
+  connection whose cluster ID is an Azure AKS resource ID now resolves to the cluster name.
+- **Migration:** none.
+- **Rollback to 1.1.50:** supported. No migration and no new setting, so rolling back needs no data
+  step.
+
+1.1.50 (published) matches Helm chart 1.1.50. In 1.1.50:
 
 - **Images:** daemon and remote `sha-39c189d` (were `sha-3bcf391`); collectors and pack runner
   `sha-e5ccfa0` (were `sha-7f0bc3b`). Every other image stays on the 1.1.49 pin, already its newest

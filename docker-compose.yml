@@ -726,7 +726,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-front-end:${FRONTEND_IMAGE_TAG:-sha-edf720a}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-front-end:${FRONTEND_IMAGE_TAG:-sha-ea9681f}
     volumes:
       - ./frontend/config.json:/usr/share/nginx/html/config.json:ro
     healthcheck:
@@ -1055,7 +1055,7 @@ services:
 
   # ── Collectors (full platform) ──────────────────────────────────────────────
   collectors-migrate:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     env_file: .env
     depends_on:
       postgres-ensure-control-plane:
@@ -1066,7 +1066,7 @@ services:
     restart: "no"
 
   collectors-api:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     env_file:
       - path: .env
         required: true
@@ -1134,7 +1134,7 @@ services:
     restart: unless-stopped
 
   collectors-mcp:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     env_file: .env
     depends_on:
       collectors-migrate:
@@ -1174,7 +1174,7 @@ services:
     restart: unless-stopped
 
   collectors-dispatcher:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     env_file: .env
     depends_on:
       collectors-migrate:
@@ -1199,7 +1199,7 @@ services:
     restart: unless-stopped
 
   collectors-worker:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     env_file:
       - path: .env
         required: true
@@ -1296,7 +1296,7 @@ services:
   # (or recreate it) after pulling this version, BEFORE the first `--profile healthcheck up`, or the
   # service starts without VAULT_TOKEN.
   collectors-healthcheck:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     profiles: ["healthcheck"]
     env_file:
       - path: .env
@@ -1348,7 +1348,7 @@ services:
   # write-back is an SDK call, so `depends_on: daemon` is the Compose twin of the chart's
   # wait-for-daemon init container.
   collectors-hitl:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     profiles: ["hitl"]
     env_file: .env
     depends_on:
@@ -1390,7 +1390,7 @@ services:
   # control plane (the owner's mappings + the queue) and the daemon (the AIDB write), which is why
   # `depends_on: daemon` is here — the Compose twin of the chart's wait-for-daemon init container.
   collectors-identity-consumer:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     profiles: ["identity-consumer"]
     env_file: .env
     depends_on:
@@ -1430,7 +1430,7 @@ services:
   # which is why `depends_on: daemon` is here — the Compose twin of the chart's
   # wait-for-daemon init container. Single replica: never two projectors on one queue.
   collectors-session-consumer:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     env_file: .env
     depends_on:
       collectors-migrate:
@@ -1467,7 +1467,7 @@ services:
   #     supervisor kills at the next recycle and counts as a failed postcondition (exit 3).
   # /scratch is mounted exec: native wheels load their shared objects from the lease's venv.
   collectors-pack-runner:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-pack-runner:${PACK_RUNNER_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-pack-runner:${PACK_RUNNER_IMAGE_TAG:-sha-704f0bc}
     deploy:
       replicas: 2
     user: "10101:10101"
@@ -1493,7 +1493,7 @@ services:
   # DSN, no Vault token. Its environment is the API's URL and the denial list, nothing else.
   # It keeps open tunnels for 30 s after SIGTERM.
   collectors-pack-egress:
-    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-e5ccfa0}
+    image: ${TETRIX_IMAGE_ORIGIN-}deskree/tetrix-collectors:${COLLECTORS_IMAGE_TAG:-sha-704f0bc}
     read_only: true
     tmpfs:
       - /tmp

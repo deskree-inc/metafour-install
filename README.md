@@ -15,11 +15,13 @@ required. In 1.1.51:
   `sha-ea9681f` (was `sha-edf720a`). Every other image stays on the 1.1.50 pin, already its newest
   published build.
 - **What changes:** agent setup now uses the name Metafour: the setup snippets call the MCP server
-  `metafour`, and the agent instructions ask for a `Metafour-Session` commit trailer. An MCP entry
-  named `tetrix` that you added before is not removed; delete it so your editor does not list the
-  same server twice. The command-line indexer inside collectors is updated, without re-indexing
-  your code. A data source with a very long instance ID can now be connected. A Kubernetes
-  connection whose cluster ID is an Azure AKS resource ID now resolves to the cluster name.
+  `metafour`, and the agent instructions ask for a `Metafour-Session` commit trailer. With the new
+  command-line tool, `metafour agents init` replaces the `tetrix` entry it wrote before. The setup
+  page's snippets do not: add `metafour`, sign in to it once, then delete the old `tetrix` entry if
+  it points to the same server. The command-line indexer inside collectors is updated, without
+  re-indexing your code. A data source with a very long instance ID can now be connected. Alert
+  rules from a Kubernetes connection whose cluster ID is an Azure AKS resource ID now carry the
+  cluster's name.
 - **Migration:** none.
 - **Rollback to 1.1.50:** supported. No migration and no new setting, so rolling back needs no data
   step.

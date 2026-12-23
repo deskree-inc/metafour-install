@@ -4,20 +4,20 @@
 # A customer install's 0.8.41 lock wanted tetrix-licensing:sha-48d76f3 (amd64 child
 # sha256:8b99820c… moved → MANIFEST_UNKNOWN) and tetrixaidb{,-remote}:sha-7dd9f22
 # (also unpublished on GHCR). sha-48d76f3 resolves again, but not to the bytes that
-# lock recorded, so it stays forbidden. Current pins match Helm 1.1.52. 1.1.52 moves collectors
-# and the pack runner to their newest published builds; the rest are the 1.1.51 pins, still the
-# newest published. Each tag resolved on ghcr.io/deskree-inc for linux/amd64 +
+# lock recorded, so it stays forbidden. Current pins match Helm 1.1.52. 1.1.52 moves the
+# daemon, remote, collectors, pack runner and front-end to their newest published builds; the rest
+# are the 1.1.51 pins, still the newest published. Each tag resolved on ghcr.io/deskree-inc for linux/amd64 +
 # linux/arm64 (every tag on 2026-12-23):
-# daemon/remote sha-39c189d is tetrix-ee main 39c189d (#325 a keyword write whose search task is
-# still pending is accepted, store migration 022; #296 CLI only), Docker Build & Push run 50288067065
-# (GHCR index sha256:6b1ad0cde023 / sha256:628594843a74); collectors sha-517362a is
+# daemon/remote sha-a216145 is tetrix-ee main a216145 (#328 the entity index build starts after the
+# backends open, so a fresh install's first start does not deadlock), Docker Build & Push run
+# 51384344146 (GHCR index sha256:e3db311eea13 / sha256:fedf741c9044); collectors sha-517362a is
 # tetrix-collectors main 517362a (#1835 edges compared one at a time; #1839 a run that cannot fit in
 # memory is refused with a reason; #1840 and #1841 run-record deadlocks; #1836, #1837 and #1838
 # correlation reads), publish-image run 51256221988 (GHCR index sha256:52d3230b8d84, GHCR only),
 # schema 0052_sandbox_refusal_counts; the pack runner sha-517362a is the same merge,
 # publish-pack-runner-image run 51256221977 (GHCR index sha256:e375d7f1a935);
-# front-end sha-ea9681f is front-end #398 (the MCP setup snippets name the server metafour) and
-# #404 (docs), publish-image run 51119971362 (GHCR index sha256:4e43f129337c); gateway sha-22775f2 is gateway #66 and #67,
+# front-end sha-f5080c6 is front-end #410 (the Claude Code setup command quotes its URL),
+# publish-image run 51384325334 (GHCR index sha256:b015849aedc8); gateway sha-22775f2 is gateway #66 and #67,
 # Docker Build & Push run 49714057534 (GHCR index sha256:0fe05cbdd000); iam sha-e806e2c is
 # tetrix-iam master e806e2c (#80, docs only, the same Keycloak 26.8.1 server and theme),
 # publish-image run 49714036394 (GHCR index sha256:efb7edb2518b); the admin-api trio sha-a9c3869 is
@@ -27,11 +27,11 @@
 # admin-api pins above need: they write metafour-* source_service names), still its newest published
 # build. sha-3f7baca and sha-d83d976 were gateway builds cancelled before they pushed, so they stay
 # forbidden:
-#   daemon/remote      sha-39c189d
+#   daemon/remote      sha-a216145
 #   licensing/updater  sha-a9c3869  (do not republish 8b99820c)
 #   collectors         sha-517362a
 #   pack-runner        sha-517362a
-#   frontend           sha-ea9681f
+#   frontend           sha-f5080c6
 #   iam                sha-e806e2c
 #   admin-api          sha-a9c3869
 #   audit-logs         sha-3bc85c6
@@ -100,9 +100,9 @@ for name, text, forbidden in (
             errors.append(f"{name} still pins unpublished {tag}")
 
 required_env = (
-    ("TETRIX_IMAGE_TAG=sha-39c189d", "TETRIX_IMAGE_TAG"),
+    ("TETRIX_IMAGE_TAG=sha-a216145", "TETRIX_IMAGE_TAG"),
     ("KEYCLOAK_IMAGE_TAG=sha-e806e2c", "KEYCLOAK_IMAGE_TAG"),
-    ("FRONTEND_IMAGE_TAG=sha-ea9681f", "FRONTEND_IMAGE_TAG"),
+    ("FRONTEND_IMAGE_TAG=sha-f5080c6", "FRONTEND_IMAGE_TAG"),
     ("AUDIT_LOGS_IMAGE_TAG=sha-3bc85c6", "AUDIT_LOGS_IMAGE_TAG"),
     ("COLLECTORS_IMAGE_TAG=sha-517362a", "COLLECTORS_IMAGE_TAG"),
     ("PACK_RUNNER_IMAGE_TAG=sha-517362a", "PACK_RUNNER_IMAGE_TAG"),
@@ -119,9 +119,9 @@ for needle, label in required_env:
 # share a tag. Each gets its own needle: a future release may publish one without the other, and a
 # single shared needle would pass while only one of them had moved.
 required_compose = (
-    (":-sha-39c189d}", "daemon/remote"),
+    (":-sha-a216145}", "daemon/remote"),
     (":-sha-e806e2c}", "iam"),
-    ("${FRONTEND_IMAGE_TAG:-sha-ea9681f}", "frontend"),
+    ("${FRONTEND_IMAGE_TAG:-sha-f5080c6}", "frontend"),
     (":-sha-3bc85c6}", "audit-logs"),
     ("${COLLECTORS_IMAGE_TAG:-sha-517362a}", "collectors"),
     ("${PACK_RUNNER_IMAGE_TAG:-sha-517362a}", "pack-runner"),
@@ -145,8 +145,8 @@ for var, tag in re.findall(r"^([A-Z_]+_IMAGE_TAG)=(sha-[0-9a-f]+)\s*$", uncommen
         errors.append(f".env.example pins {var}={tag}, not {expected[var]}")
 
 # setup.sh's CA-bundle fallback must be the same daemon tag as compose.
-if "TETRIX_IMAGE_TAG:-sha-39c189d" not in setup:
-    errors.append("scripts/setup.sh must fall back to the compose daemon pin sha-39c189d")
+if "TETRIX_IMAGE_TAG:-sha-a216145" not in setup:
+    errors.append("scripts/setup.sh must fall back to the compose daemon pin sha-a216145")
 
 login_active = uncomment(login)
 if "pull --quiet" in login_active or "pull -q" in login_active:

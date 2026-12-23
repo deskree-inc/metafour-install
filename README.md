@@ -11,13 +11,16 @@ Helm chart 1.1.51.
 This tree is 1.1.52, which is not published yet and matches Helm chart 1.1.52. No new settings are
 required. In 1.1.52:
 
-- **Images:** collectors and pack runner `sha-517362a` (were `sha-704f0bc`). Every other image stays
-  on the 1.1.51 pin, already its newest published build.
-- **What changes:** the step that links your data sources should need less memory when most links
-  are already stored. If that step still cannot fit in its memory limit, the sync now fails with a
-  reason and the memory limit to set, instead of being killed. A sync that has just finished is no
-  longer sometimes recorded as failed and run again. Stopping a sync that has already ended keeps
-  how it ended.
+- **Images:** daemon and remote `sha-a216145` (were `sha-39c189d`); collectors and pack runner
+  `sha-517362a` (were `sha-704f0bc`); front-end `sha-f5080c6` (was `sha-ea9681f`). Every other image
+  stays on the 1.1.51 pin, already its newest published build.
+- **What changes:** the daemon's first start on a new install no longer fails with a Postgres
+  deadlock. The Claude Code command on the MCP setup page now runs when pasted into zsh, the macOS
+  default. The step that links your data sources should need less memory when most links are already
+  stored. If you give the collectors worker a memory limit and that step is certain not to fit in
+  it, the sync now fails with a reason and the limit to set, before it is killed. A sync that has
+  just finished is no longer sometimes recorded as failed and run again. Stopping a sync at the
+  moment it ends keeps how it ended.
 - **Migration:** none.
 - **Rollback to 1.1.51:** supported. No migration and no new setting, so rolling back needs no data
   step.

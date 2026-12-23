@@ -624,8 +624,8 @@ download, not a tampered release.
 
 **Pinned version (stricter):** pass the exact version and a SHA-256 you took from
 the release page or from Deskree. It is the `bundle_sha256` field of the release's
-`public-release.json` asset. This example pins 1.1.46 from the
-[v1.1.46 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.46). To pin a
+`public-release.json` asset. This example pins 1.1.51 from the
+[v1.1.51 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.51). To pin a
 later release, take both values from that release's `public-release.json`:
 
 ```bash

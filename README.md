@@ -4,17 +4,16 @@ Public installers for **Metafour Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.51**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.51)), with
-Helm chart 1.1.51.
+Latest published release: **1.1.52**
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.52)), with
+Helm chart 1.1.52.
 
-This tree is 1.1.52, which is not published yet and matches Helm chart 1.1.52. No new settings are
-required. In 1.1.52:
+1.1.52 (published) matches Helm chart 1.1.52. No new settings are required. In 1.1.52:
 
 - **Images:** daemon and remote `sha-a216145` (were `sha-39c189d`); collectors and pack runner
   `sha-517362a` (were `sha-704f0bc`); front-end `sha-f5080c6` (was `sha-ea9681f`). Every other image
   stays on the 1.1.51 pin, already its newest published build.
-- **What changes:** the daemon's first start on a new install no longer fails with a Postgres
+- **What changes:** the daemon's first start on a new install can no longer fail with a Postgres
   deadlock. The Claude Code command on the MCP setup page now runs when pasted into zsh, the macOS
   default. The step that links your data sources should need less memory when most links are already
   stored. If you give the collectors worker a memory limit and that step is certain not to fit in
@@ -573,7 +572,7 @@ TLS (cert-manager ClusterIssuer **or** a pre-created TLS secret).
 ```bash
 helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart \
-  --version 1.1.51 \
+  --version 1.1.52 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=metafour.yourcompany.com \
@@ -590,7 +589,7 @@ A starter values file is in [`helm/values-example.yaml`](helm/values-example.yam
 A commented customer-safe skeleton is [`helm/values-reference.yaml`](helm/values-reference.yaml).
 The curated parameter catalog (every typical key, Table 1.8-G secret keys, unlicensed
 path, external DBs, opt-in collectors) is **[`HELM.md`](HELM.md)**.
-You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.51`
+You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.52`
 for the machine-readable full catalog.
 
 **Without a license token** (Docker Hub / air-gapped / your own mirror).
@@ -599,7 +598,7 @@ secret first or pods stay in `ImagePullBackOff`:
 
 ```bash
 helm upgrade --install tetrix \
-  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.51 \
+  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.52 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=metafour.yourcompany.com \
@@ -641,13 +640,13 @@ download, not a tampered release.
 
 **Pinned version (stricter):** pass the exact version and a SHA-256 you took from
 the release page or from Deskree. It is the `bundle_sha256` field of the release's
-`public-release.json` asset. This example pins 1.1.51 from the
-[v1.1.51 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.51). To pin a
+`public-release.json` asset. This example pins 1.1.52 from the
+[v1.1.52 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.52). To pin a
 later release, take both values from that release's `public-release.json`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
-  | bash -s -- --version 1.1.51 --sha256 ee1a0f72fabecc6485c1065ded0096d4679dbf27b8eba54597e572d70a89c7e0 ~/metafour-docker
+  | bash -s -- --version 1.1.52 --sha256 e03d02ea6c45bf6bf69f6e189bb875c2a27f8e423379935175e3cd2cf475af27 ~/metafour-docker
 cd ~/metafour-docker
 ```
 

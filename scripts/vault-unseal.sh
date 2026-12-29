@@ -64,11 +64,33 @@ done
 . "$ENV_FILE"
 : "${VAULT_UNSEAL_KEY:?VAULT_UNSEAL_KEY missing in $ENV_FILE}"
 
+# The broker tokens expire VAULT_TOKEN_PERIOD (32 days) after their last renewal, and vault-init only
+# renews them on an `up`. Each token renews itself, once a day. Helm twin: vault-token-renew CronJob.
+RENEW_SECONDS="${VAULT_TOKEN_RENEW_SECONDS:-86400}"
+renew_brokers() {
+  # shellcheck disable=SC1090  # again: vault-init may have replaced a token since the last read
+  . "$ENV_FILE"
+  for _k in COLLECTORS_VAULT_TOKEN COLLECTORS_API_VAULT_TOKEN COLLECTORS_WEBHOOK_VAULT_TOKEN; do
+    eval "_t=\${$_k:-}"
+    if [ -n "$_t" ] && VAULT_TOKEN="$_t" vault token renew >/dev/null 2>&1; then
+      echo "$_k renewed"
+    else
+      echo "ERROR: $_k was not renewed; syncs stop when it expires. Run setup.sh again" >&2
+    fi
+  done
+}
+
 echo "watching Vault seal state at $VAULT_ADDR"
+next_renew=0
 while true; do
   if [ "$(seal_state)" -eq 2 ]; then
     echo "Sealed true — unsealing"
     vault operator unseal "$VAULT_UNSEAL_KEY" >/dev/null || true
+  fi
+  now=$(date +%s)
+  if [ "$now" -ge "$next_renew" ] && [ "$(seal_state)" -eq 0 ]; then
+    renew_brokers
+    next_renew=$((now + RENEW_SECONDS))
   fi
   sleep "$POLL_SECONDS"
 done

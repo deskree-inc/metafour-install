@@ -8,6 +8,16 @@ Latest published release: **1.1.54**
 ([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.54)), with
 Helm chart 1.1.54.
 
+This tree is 1.1.55, which is not published yet and matches Helm chart 1.1.55. No new settings are
+required. In 1.1.55:
+
+- **Images:** none change. Every image stays on the 1.1.52 pin.
+- **What changes:** on Helm, the daily Vault token renewal added in 1.1.54 now waits until it can
+  reach Vault. It could give up too early and miss that day's renewal. Docker Compose is not
+  affected and has no other change.
+- **Migration:** none.
+- **Rollback to 1.1.54:** supported.
+
 1.1.54 (published) matches Helm chart 1.1.54. There is no 1.1.53
 release: its one change is part of 1.1.54. No new settings are required. In 1.1.54:
 

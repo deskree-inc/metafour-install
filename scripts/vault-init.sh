@@ -275,6 +275,8 @@ path "auth/token/create/tetrix-collector-tenant" { capabilities = ["update"] }
 path "identity/entity"        { capabilities = ["create", "update"] }
 path "identity/entity/name/*" { capabilities = ["read"] }
 path "identity/entity-alias"  { capabilities = ["create", "update"] }
+path "auth/token/renew-self"  { capabilities = ["update"] }
+path "auth/token/lookup-self" { capabilities = ["read"] }
 EOF
 # collectors#597 — a THIRD broker, for the WORKER alone. Deliberately not folded into
 # tetrix-collectors-broker, which dispatcher/mcp/relay/session-consumer share.
@@ -284,6 +286,8 @@ path "auth/token/create/tetrix-collector-webhook" { capabilities = ["update"] }
 path "identity/entity"        { capabilities = ["create", "update"] }
 path "identity/entity/name/*" { capabilities = ["read"] }
 path "identity/entity-alias"  { capabilities = ["create", "update"] }
+path "auth/token/renew-self"  { capabilities = ["update"] }
+path "auth/token/lookup-self" { capabilities = ["read"] }
 EOF
 vault policy write tetrix-onboarding-broker - <<'EOF'
 path "auth/token/create/tetrix-collector-tenant" { capabilities = ["update"] }
@@ -291,6 +295,8 @@ path "auth/token/create/tetrix-onboarding"       { capabilities = ["update"] }
 path "identity/entity"        { capabilities = ["create", "update"] }
 path "identity/entity/name/*" { capabilities = ["read"] }
 path "identity/entity-alias"  { capabilities = ["create", "update"] }
+path "auth/token/renew-self"  { capabilities = ["update"] }
+path "auth/token/lookup-self" { capabilities = ["read"] }
 EOF
 
 # A pre-#553 wildcard token would pass the keep probe below (it IS valid — that is the

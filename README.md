@@ -8,6 +8,20 @@ Latest published release: **1.1.52**
 ([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.52)), with
 Helm chart 1.1.52.
 
+This tree is 1.1.54, which is not published yet and matches Helm chart 1.1.54. There is no 1.1.53
+release: its one change is part of 1.1.54. No new settings are required. In 1.1.54:
+
+- **Images:** none change. Every image stays on the 1.1.52 pin.
+- **What changes:** syncs no longer stop on an install that has not been updated for 32 days. The
+  collectors read your source credentials with three Vault tokens that expire 32 days after their
+  last renewal, and only an install or update renewed them. The `vault-unseal` service now renews
+  them once a day (on Helm, a daily CronJob does). Nothing restarts when it does.
+- **If your syncs already fail with "could not read this connection's credential from the secret
+  store (Forbidden)":** the tokens have expired. Updating replaces them. On Compose, run
+  `scripts/setup.sh`; on Helm, run `helm upgrade`.
+- **Migration:** none.
+- **Rollback to 1.1.52:** supported. The tokens then last 32 days from their last renewal.
+
 1.1.52 (published) matches Helm chart 1.1.52. No new settings are required. In 1.1.52:
 
 - **Images:** daemon and remote `sha-a216145` (were `sha-39c189d`); collectors and pack runner

@@ -4,11 +4,11 @@ Public installers for **Metafour Enterprise**: Docker Compose (this repository)
 and Helm via a published OCI chart. You do **not** need access to any other
 Deskree GitHub repository.
 
-Latest published release: **1.1.52**
-([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.52)), with
-Helm chart 1.1.52.
+Latest published release: **1.1.54**
+([GitHub Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.54)), with
+Helm chart 1.1.54.
 
-This tree is 1.1.54, which is not published yet and matches Helm chart 1.1.54. There is no 1.1.53
+1.1.54 (published) matches Helm chart 1.1.54. There is no 1.1.53
 release: its one change is part of 1.1.54. No new settings are required. In 1.1.54:
 
 - **Images:** none change. Every image stays on the 1.1.52 pin.
@@ -586,7 +586,7 @@ TLS (cert-manager ClusterIssuer **or** a pre-created TLS secret).
 ```bash
 helm upgrade --install tetrix \
   oci://registry-1.docker.io/deskree/tetrixaidb-chart \
-  --version 1.1.52 \
+  --version 1.1.54 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=metafour.yourcompany.com \
@@ -603,7 +603,7 @@ A starter values file is in [`helm/values-example.yaml`](helm/values-example.yam
 A commented customer-safe skeleton is [`helm/values-reference.yaml`](helm/values-reference.yaml).
 The curated parameter catalog (every typical key, Table 1.8-G secret keys, unlicensed
 path, external DBs, opt-in collectors) is **[`HELM.md`](HELM.md)**.
-You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.52`
+You can also `helm show values oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.54`
 for the machine-readable full catalog.
 
 **Without a license token** (Docker Hub / air-gapped / your own mirror).
@@ -612,7 +612,7 @@ secret first or pods stay in `ImagePullBackOff`:
 
 ```bash
 helm upgrade --install tetrix \
-  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.52 \
+  oci://registry-1.docker.io/deskree/tetrixaidb-chart --version 1.1.54 \
   --namespace tetrix --create-namespace \
   --timeout 25m --wait=false \
   --set ingress.host=metafour.yourcompany.com \
@@ -654,13 +654,13 @@ download, not a tampered release.
 
 **Pinned version (stricter):** pass the exact version and a SHA-256 you took from
 the release page or from Deskree. It is the `bundle_sha256` field of the release's
-`public-release.json` asset. This example pins 1.1.52 from the
-[v1.1.52 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.52). To pin a
+`public-release.json` asset. This example pins 1.1.54 from the
+[v1.1.54 Release](https://github.com/deskree-inc/metafour-install/releases/tag/v1.1.54). To pin a
 later release, take both values from that release's `public-release.json`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/deskree-inc/metafour-install/main/scripts/download.sh \
-  | bash -s -- --version 1.1.52 --sha256 e03d02ea6c45bf6bf69f6e189bb875c2a27f8e423379935175e3cd2cf475af27 ~/metafour-docker
+  | bash -s -- --version 1.1.54 --sha256 3e097683e5cb3d8a4258e3be4a1ebb97c563f2e8f94257e10b0e2215fc4c725b ~/metafour-docker
 cd ~/metafour-docker
 ```
 

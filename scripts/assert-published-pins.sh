@@ -4,7 +4,7 @@
 # A customer install's 0.8.41 lock wanted tetrix-licensing:sha-48d76f3 (amd64 child
 # sha256:8b99820c… moved → MANIFEST_UNKNOWN) and tetrixaidb{,-remote}:sha-7dd9f22
 # (also unpublished on GHCR). sha-48d76f3 resolves again, but not to the bytes that
-# lock recorded, so it stays forbidden. Current pins match Helm 1.1.54, which moves none. 1.1.52 moved the
+# lock recorded, so it stays forbidden. Current pins match Helm 1.1.55, which moves none. 1.1.52 moved the
 # daemon, remote, collectors, pack runner and front-end to their newest published builds; the rest
 # are the 1.1.51 pins, still the newest published. Each tag resolved on ghcr.io/deskree-inc for linux/amd64 +
 # linux/arm64 (every tag on 2026-12-23):
@@ -113,7 +113,7 @@ required_env = (
 )
 for needle, label in required_env:
     if needle not in env:
-        errors.append(f".env.example must pin {needle} (Helm 1.1.54)")
+        errors.append(f".env.example must pin {needle} (Helm 1.1.55)")
 
 # Collectors and the pack runner are two images built from one tetrix-collectors commit, so they
 # share a tag. Each gets its own needle: a future release may publish one without the other, and a
@@ -168,6 +168,6 @@ print("ok")
 PY
 
 if [[ "$fail" -eq 0 ]]; then
-  ok "public compose pins match Helm 1.1.54 pins, each published, and does not pass --quiet"
+  ok "public compose pins match Helm 1.1.55 pins, each published, and does not pass --quiet"
 fi
 exit "$fail"
